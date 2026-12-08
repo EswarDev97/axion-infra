@@ -1,0 +1,77 @@
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Check In State > calls checkIn when button is clicked
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Check In State > shows check in button when not checked in
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Check Out State > calls checkOut when button is clicked
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Check Out State > shows check in time when checked in
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Check Out State > shows check out button when checked in but not out
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Complete State > does not show check in or check out buttons when complete
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Complete State > shows check out time when complete
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Complete State > shows day complete message when both checked in and out
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Complete State > shows total work hours when complete
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Error Handling > allows dismissing error alert
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Error Handling > shows error alert on check in failure
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Error Handling > shows error alert on check out failure
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Loading States During Actions > shows loading state during check in
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Loading States During Actions > shows loading state during check out
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Time Display > displays current date
+ FAIL  tests/components/attendance/AttendanceCheckInOut.test.tsx > AttendanceCheckInOut > Time Display > shows Time Tracking heading
+ FAIL  tests/components/data/DataTable.test.tsx > DataTable > Accessibility > supports keyboard navigation
+ FAIL  tests/components/data/DataTable.test.tsx > DataTable > Loading State > shows loading indicator when loading
+ FAIL  tests/components/data/DataTable.test.tsx > DataTable > Rendering > renders table data
+ FAIL  tests/components/data/DataTable.test.tsx > DataTable > Selection > calls onSelectionChange when row is selected
+ FAIL  tests/components/data/DataTable.test.tsx > DataTable > Selection > renders checkboxes when selectable
+ FAIL  tests/components/data/DataTable.test.tsx > DataTable > Selection > selects all rows when header checkbox is clicked
+ FAIL  tests/components/data/DataTable.test.tsx > DataTable > Sorting > calls onSort when sortable header is clicked
+ FAIL  tests/components/data/Pagination.test.tsx > Pagination > Accessibility > page number buttons have proper aria-labels
+ FAIL  tests/components/data/Pagination.test.tsx > Pagination > Rendering > renders pagination info
+ FAIL  tests/components/leave/LeaveBalanceCard.test.tsx > LeaveBalanceCard > Displaying Balances > renders entitled days
+ FAIL  tests/components/leave/LeaveBalanceCard.test.tsx > LeaveBalanceCard > Displaying Balances > renders used, pending, and carry forward details
+ FAIL  tests/components/tasks/TaskList.test.tsx > TaskList > Assignees Display > shows overflow count for many assignees
+ FAIL  tests/components/tasks/TaskList.test.tsx > TaskList > Column Headers > renders all column headers
+ FAIL  tests/components/tasks/TaskList.test.tsx > TaskList > Filtering > calls setFilters when filters prop changes
+ FAIL  tests/components/tasks/TaskList.test.tsx > TaskList > Loading State > shows loading state when isLoading is true
+ FAIL  tests/components/tasks/TaskList.test.tsx > TaskList > Rendering > renders created by names
+ FAIL  tests/components/tasks/TaskList.test.tsx > TaskList > Rendering > renders dash for missing due date
+ FAIL  tests/components/tasks/TaskList.test.tsx > TaskList > Rendering > renders due dates
+ FAIL  tests/components/ui/Checkbox.test.tsx [ tests/components/ui/Checkbox.test.tsx ]
+ FAIL  tests/components/ui/Input.test.tsx > Input > Types > renders text input by default
+ FAIL  tests/components/ui/Switch.test.tsx [ tests/components/ui/Switch.test.tsx ]
+ FAIL  tests/pages/attendancePage.test.tsx > AttendancePageClient > Accessibility > date inputs have associated labels
+ FAIL  tests/pages/attendancePage.test.tsx > AttendancePageClient > Accessibility > tabs are keyboard navigable
+ FAIL  tests/pages/attendancePage.test.tsx > AttendancePageClient > Check In/Out Component > hides check in/out on all attendance view
+ FAIL  tests/pages/attendancePage.test.tsx > AttendancePageClient > Date Range Filters > end date has minimum constraint based on start date
+ FAIL  tests/pages/attendancePage.test.tsx > AttendancePageClient > Date Range Filters > passes date range to AttendanceList
+ FAIL  tests/pages/attendancePage.test.tsx > AttendancePageClient > Date Range Filters > updates end date when changed
+ FAIL  tests/pages/attendancePage.test.tsx > AttendancePageClient > Date Range Filters > updates start date when changed
+ FAIL  tests/pages/attendancePage.test.tsx > AttendancePageClient > Rendering > renders all tabs
+ FAIL  tests/pages/attendancePage.test.tsx > AttendancePageClient > Rendering > renders date range filters
+ FAIL  tests/pages/attendancePage.test.tsx > AttendancePageClient > Tab Navigation > highlights current tab
+ FAIL  tests/pages/attendancePage.test.tsx > AttendancePageClient > Tab Navigation > navigates when tab is clicked
+ FAIL  tests/pages/attendancePage.test.tsx > AttendancePageClient > View Variations > renders correctly for all view
+ FAIL  tests/pages/login.test.tsx > LoginPage > Accessibility > can navigate form with keyboard
+ FAIL  tests/pages/login.test.tsx > LoginPage > Accessibility > form inputs are labeled
+ FAIL  tests/pages/login.test.tsx > LoginPage > Error Handling > allows dismissing error alert
+ FAIL  tests/pages/login.test.tsx > LoginPage > Error Handling > shows account locked error
+ FAIL  tests/pages/login.test.tsx > LoginPage > Error Handling > shows generic error for unknown error codes
+ FAIL  tests/pages/login.test.tsx > LoginPage > Error Handling > shows inactive account error
+ FAIL  tests/pages/login.test.tsx > LoginPage > Error Handling > shows invalid credentials error
+ FAIL  tests/pages/login.test.tsx > LoginPage > Form Submission > redirects to dashboard on successful login
+ FAIL  tests/pages/login.test.tsx > LoginPage > Form Submission > shows loading state during submission
+ FAIL  tests/pages/login.test.tsx > LoginPage > Form Submission > submits form with valid credentials
+ FAIL  tests/pages/login.test.tsx > LoginPage > Form Validation > shows error for invalid email
+ FAIL  tests/pages/login.test.tsx > LoginPage > Password Visibility Toggle > hides password when toggle is clicked again
+ FAIL  tests/pages/login.test.tsx > LoginPage > Password Visibility Toggle > shows password when toggle is clicked
+ FAIL  tests/pages/login.test.tsx > LoginPage > Rendering > renders password input
+ FAIL  tests/services/authService.test.ts > AuthService - Error Handling > handles network errors gracefully
+ FAIL  tests/services/authService.test.ts > AuthService - Error Handling > handles server errors gracefully
+ FAIL  tests/services/authService.test.ts > AuthService - Error Handling > handles validation errors
+ FAIL  tests/services/authService.test.ts > AuthService > getCurrentUser > returns error when not authenticated
+ FAIL  tests/services/authService.test.ts > AuthService > getCurrentUser > returns user data when authenticated
+ FAIL  tests/services/authService.test.ts > AuthService > isAuthenticated > returns false when no token
+ FAIL  tests/services/authService.test.ts > AuthService > isAuthenticated > returns true when token exists
+ FAIL  tests/services/authService.test.ts > AuthService > login > returns error for invalid credentials
+ FAIL  tests/services/authService.test.ts > AuthService > login > stores tokens on successful login
+ FAIL  tests/services/authService.test.ts > AuthService > login > successfully logs in with valid credentials
+ FAIL  tests/services/authService.test.ts > AuthService > logout > calls logout endpoint
+ FAIL  tests/services/authService.test.ts > AuthService > logout > clears tokens on logout
+ FAIL  tests/services/authService.test.ts > AuthService > refreshToken > stores new access token after refresh
+ FAIL  tests/services/authService.test.ts > AuthService > refreshToken > successfully refreshes token

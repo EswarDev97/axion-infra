@@ -1,0 +1,142 @@
+src/app/(app)/dashboard/invoices/[id]/page.tsx: error TS2561: Object literal may only specify known properties, but 'igstPercentage' does not exist in type 'InvoiceUpdateRequest'. Did you mean to write 'taxPercentage'?
+src/components/attendance/AttendanceCorrectionModal.tsx: error TS2345: Argument of type 'string' is not assignable to parameter of type 'SetStateAction<"ON_LEAVE" | "PRESENT" | "ABSENT" | "LATE" | "HALF_DAY" | "WORK_FROM_HOME" | "HOLIDAY" | "WEEKLY_OFF">'.
+src/components/roles/RoleList.tsx: error TS2802: Type 'Set<string>' can only be iterated through when using the '--downlevelIteration' flag or with a '--target' of 'es2015' or higher.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/attendance/AttendanceCheckInOut.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/data/DataTable.test.tsx: error TS2322: Type '{ data: TestData[]; columns: { key: string; header: string; sortable: boolean; }[]; selectable: true; onSelectionChange: Mock<any, any>; }' is not assignable to type 'IntrinsicAttributes & DataTableProps<TestData>'.
+tests/components/data/DataTable.test.tsx: error TS2322: Type '{ data: TestData[]; columns: { key: string; header: string; sortable: boolean; }[]; selectable: true; onSelectionChange: Mock<any, any>; }' is not assignable to type 'IntrinsicAttributes & DataTableProps<TestData>'.
+tests/components/data/DataTable.test.tsx: error TS2322: Type '{ data: TestData[]; columns: { key: string; header: string; sortable: boolean; }[]; selectable: true; }' is not assignable to type 'IntrinsicAttributes & DataTableProps<TestData>'.
+tests/components/feedback/ConfirmDialog.test.tsx: error TS2304: Cannot find name 'beforeEach'.
+tests/components/feedback/Modal.test.tsx: error TS2322: Type '"sm" | "md" | "lg" | "xl" | "full"' is not assignable to type '"sm" | "md" | "lg" | "xl" | undefined'.
+tests/components/feedback/Modal.test.tsx: error TS2322: Type '{ children: Element; isOpen: true; onClose: Mock<any, any>; closeOnBackdropClick: boolean; }' is not assignable to type 'IntrinsicAttributes & ModalProps'.
+tests/components/feedback/Modal.test.tsx: error TS2322: Type '{ children: Element; isOpen: true; onClose: Mock<any, any>; closeOnBackdropClick: true; }' is not assignable to type 'IntrinsicAttributes & ModalProps'.
+tests/components/layout/AppSidebar.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/layout/AppSidebar.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/layout/AppSidebar.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/layout/AppSidebar.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/leave/LeaveBalanceCard.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/tasks/TaskList.test.tsx: error TS2322: Type '{ priority: string; }' is not assignable to type 'TaskFilters'.
+tests/components/tasks/TaskList.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/tasks/TaskList.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/tasks/TaskList.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/tasks/TaskList.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/tasks/TaskList.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/tasks/TaskList.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/tasks/TaskList.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/components/tasks/TaskList.test.tsx: error TS2559: Type '{ status: string; }' has no properties in common with type 'TaskFilters'.
+tests/pages/attendancePage.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/pages/attendancePage.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/pages/leavePage.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/pages/leavePage.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/pages/login.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/pages/login.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/pages/login.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/pages/login.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/pages/login.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/pages/login.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/pages/login.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/pages/login.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/pages/login.test.tsx: error TS2503: Cannot find namespace 'vi'.
+tests/services/approvalService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/approvalService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/approvalService.test.ts: error TS2339: Property 'comments' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/approvalService.test.ts: error TS2339: Property 'comments' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/authService.test.ts: error TS2339: Property 'data' does not exist on type 'LoginResponse'.
+tests/services/authService.test.ts: error TS2339: Property 'data' does not exist on type 'LoginResponse'.
+tests/services/authService.test.ts: error TS2339: Property 'data' does not exist on type 'User'.
+tests/services/authService.test.ts: error TS2339: Property 'data' does not exist on type '{ accessToken: string; expiresIn?: number | undefined; }'.
+tests/services/authService.test.ts: error TS2339: Property 'error' does not exist on type 'LoginResponse'.
+tests/services/authService.test.ts: error TS2339: Property 'error' does not exist on type 'LoginResponse'.
+tests/services/authService.test.ts: error TS2339: Property 'error' does not exist on type 'LoginResponse'.
+tests/services/authService.test.ts: error TS2339: Property 'isAuthenticated' does not exist on type '{ login(data: LoginRequest): Promise<LoginResponse>; logout(): Promise<void>; refreshToken(): Promise<{ accessToken: string; expiresIn?: number | undefined; }>; ... 4 more ...; changePassword(data: ChangePasswordRequest): Promise<...>; }'.
+tests/services/authService.test.ts: error TS2339: Property 'isAuthenticated' does not exist on type '{ login(data: LoginRequest): Promise<LoginResponse>; logout(): Promise<void>; refreshToken(): Promise<{ accessToken: string; expiresIn?: number | undefined; }>; ... 4 more ...; changePassword(data: ChangePasswordRequest): Promise<...>; }'.
+tests/services/authService.test.ts: error TS2339: Property 'success' does not exist on type 'LoginResponse'.
+tests/services/authService.test.ts: error TS2339: Property 'success' does not exist on type 'LoginResponse'.
+tests/services/authService.test.ts: error TS2339: Property 'success' does not exist on type 'LoginResponse'.
+tests/services/authService.test.ts: error TS2339: Property 'success' does not exist on type 'LoginResponse'.
+tests/services/authService.test.ts: error TS2339: Property 'success' does not exist on type 'LoginResponse'.
+tests/services/authService.test.ts: error TS2339: Property 'success' does not exist on type 'User'.
+tests/services/authService.test.ts: error TS2339: Property 'success' does not exist on type 'User'.
+tests/services/authService.test.ts: error TS2339: Property 'success' does not exist on type 'void'.
+tests/services/authService.test.ts: error TS2339: Property 'success' does not exist on type '{ accessToken: string; expiresIn?: number | undefined; }'.
+tests/services/authService.test.ts: error TS2353: Object literal may only specify known properties, and 'tenantId' does not exist in type 'LoginRequest'.
+tests/services/authService.test.ts: error TS2353: Object literal may only specify known properties, and 'tenantId' does not exist in type 'LoginRequest'.
+tests/services/authService.test.ts: error TS2353: Object literal may only specify known properties, and 'tenantId' does not exist in type 'LoginRequest'.
+tests/services/authService.test.ts: error TS2353: Object literal may only specify known properties, and 'tenantId' does not exist in type 'LoginRequest'.
+tests/services/authService.test.ts: error TS2353: Object literal may only specify known properties, and 'tenantId' does not exist in type 'LoginRequest'.
+tests/services/authService.test.ts: error TS2353: Object literal may only specify known properties, and 'tenantId' does not exist in type 'LoginRequest'.
+tests/services/authService.test.ts: error TS2554: Expected 0 arguments, but got 1.
+tests/services/authService.test.ts: error TS2554: Expected 0 arguments, but got 1.
+tests/services/complaintService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/complaintService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/complaintService.test.ts: error TS2339: Property 'comment' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/complaintService.test.ts: error TS2339: Property 'status' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/complaintService.test.ts: error TS2698: Spread types may only be created from object types.
+tests/services/expenseService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/expenseService.test.ts: error TS2339: Property 'comment' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/expenseService.test.ts: error TS2698: Spread types may only be created from object types.
+tests/services/hrService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/hrService.test.ts: error TS2339: Property 'firstName' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/hrService.test.ts: error TS2698: Spread types may only be created from object types.
+tests/services/leaveService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/leaveService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/leaveService.test.ts: error TS2339: Property 'comment' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/leaveService.test.ts: error TS2339: Property 'reason' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/leaveService.test.ts: error TS2698: Spread types may only be created from object types.
+tests/services/mindmapService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/mindmapService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/mindmapService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/mindmapService.test.ts: error TS2339: Property 'parentId' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/mindmapService.test.ts: error TS2339: Property 'text' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/mindmapService.test.ts: error TS2339: Property 'text' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/mindmapService.test.ts: error TS2698: Spread types may only be created from object types.
+tests/services/reportService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/reportService.test.ts: error TS2339: Property 'type' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/taskService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/taskService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/taskService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/taskService.test.ts: error TS2339: Property 'priority' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/taskService.test.ts: error TS2339: Property 'statusId' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/taskService.test.ts: error TS2339: Property 'title' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/taskService.test.ts: error TS2698: Spread types may only be created from object types.
+tests/services/trainingService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/trainingService.test.ts: error TS18049: 'body' is possibly 'null' or 'undefined'.
+tests/services/trainingService.test.ts: error TS2339: Property 'courseId' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
+tests/services/trainingService.test.ts: error TS2339: Property 'progress' does not exist on type 'string | number | boolean | Record<string, any> | DefaultRequestMultipartBody'.
