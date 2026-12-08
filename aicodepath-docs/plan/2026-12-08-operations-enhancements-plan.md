@@ -35,6 +35,7 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 - Every commit waits for the owner's confirmation. Nothing is pushed without a further confirmation.
 - Before each batch commit the batch diff is reviewed in the working session. A separate reviewer agent (including the ones named under **Reviewer**) is started only with the owner's approval.
 - Set each row in the task file to `DONE` as that task finishes.
+- A batch commit includes its code, the task file and this plan's ticked lifecycle entries.
 - Separate approval is needed for: **T1** (list package versions on the running server, read-only) and **T7** (schema-only dump of the server database, no rows).
 - Deployment is not part of this plan.
 
@@ -165,9 +166,9 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 2. Run `FT tests/utils/roleLabels.test.ts`; it fails because the module does not exist.
 3. Move `roleDisplayLabels` and `formatRoleLabel` (with their comment) into `roleLabels.ts`, export the function, import it in `EmployeeList.tsx`.
 4. Run `FT tests/utils/roleLabels.test.ts`; it passes.
-5. Run `/aicodepath-verify` for Batch 1.
-6. With the owner's confirmation, commit Batch 1 (T1, T3, T4): `feat: add FE fee preview, shared role labels and backend test setup`.
-7. Mark T4 `DONE`.
+5. Run `/aicodepath-verify` for Batch 1. `CHECK` does not exist yet, so compare `FT` and `cd frontend && npx tsc --noEmit` with the 2026-12-08 baseline files by hand.
+6. Mark T4 `DONE`.
+7. With the owner's confirmation, commit Batch 1 (T1, T3, T4): `feat: add FE fee preview, shared role labels and backend test setup`.
 
 **Done when**: `FT tests/utils/roleLabels.test.ts` exits 0 and `! grep -q "function formatRoleLabel" frontend/src/components/employees/EmployeeList.tsx` succeeds.
 
@@ -210,10 +211,10 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 
 **Why**: A requested change.
 **Agent**: aicodepath-fastapi-expert
-**Files**: `backend/services/complaint/services/payment_service.py`, new `backend/tests/unit/complaint/test_payment_utr_search.py`
+**Files**: `backend/services/complaint/services/payment_service.py`, new `backend/tests/unit/complaint/factories.py`, new `backend/tests/unit/complaint/test_payment_utr_search.py`
 
 **Steps**:
-1. Write failing tests: two TRANSFER records with different UTR numbers; `list(search=<middle of one UTR, other letter case>)` returns only that record; the same UTR in another tenant is not returned.
+1. Write failing tests, using a new `create_executive(db, tenant_id)` in `factories.py` (a Field Executive position and employee, so T28's executive check does not break these tests): two TRANSFER records with different UTR numbers; `list(search=<middle of one UTR, other letter case>)` returns only that record; the same UTR in another tenant is not returned.
 2. Run `BT tests/unit/complaint/test_payment_utr_search.py`; it fails with 0 items.
 3. Add `| Payment.utr_number.ilike(term)` to the search condition in `list()`.
 4. Run `BT tests/unit/complaint/test_payment_utr_search.py`; it passes.
@@ -230,7 +231,7 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 **Steps**:
 1. Write failing tests: create and update requests accept `ratePerCase` and `convRate` and reject `-1`, `100000000.00` and `1.234`; `EmployeeResponse` dumps both.
 2. Run `BT tests/unit/hr/test_employee_rates.py`; it fails.
-3. Add `rate_per_case` and `conveyance_rate` as nullable `Numeric(10, 2)`; add the fields to the three schemas with the same limits as T11.
+3. Add `rate_per_case` and `conveyance_rate` as nullable `Numeric(10, 2)`; add the fields to the three schemas, requests with `Field(None, ge=0, le=Decimal("99999999.99"), decimal_places=2, alias=...)`; the aliases are `ratePerCase` and `convRate`.
 4. Run `RESET`, then `BT tests/unit/hr/test_employee_rates.py`; it passes.
 5. Mark T12 `DONE`.
 
@@ -248,8 +249,8 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 3. Implement with `set -euo pipefail`: run vitest, `tsc --noEmit` and, after resetting the test database (a stale schema gives false failures), pytest on port 5435 on exactly `tests/unit/complaint tests/unit/hr tests/unit/expense`, plus `tests/unit/billing` and `tests/unit/test_alembic_heads.py` when they exist. `tsc` and vitest run in `frontend`. `BASELINE_DIR` (default: the script's folder) and `BACKEND_DIR` (default `backend`) can be overridden for the test. Normalize like the baseline files (type errors: strip `(line,col)`; test failures: ID only), `LC_ALL=C sort` both sides without `-u` (so a second identical error is still reported), and print any line not in the baseline (exit 1). A runner that produces no summary line is exit 2, never a pass.
 4. Run `bash aicodepath-docs/baseline/check-baseline.test.sh`; it passes.
 5. Run `/aicodepath-verify` for Batch 2 and `CHECK`.
-6. With the owner's confirmation, commit Batch 2: `feat: add FE amount calculation, UTR search, employee rate columns and baseline check`.
-7. Mark T6 `DONE`.
+6. Mark T6 `DONE`.
+7. With the owner's confirmation, commit Batch 2: `feat: add FE amount calculation, UTR search, employee rate columns and baseline check`.
 
 **Done when**: `bash aicodepath-docs/baseline/check-baseline.test.sh` exits 0; `CHECK` exits 0.
 
@@ -329,8 +330,8 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 3. Add `fe_fee`, `fe_conv_rate`, `conv_kms` as nullable `Numeric(10, 2)`. Requests: `conv_kms` with `ge=0, le=Decimal("99999.99"), decimal_places=2, alias="convKms"`. Response: the three stored fields plus `computed_field`s `feConv` and `totalFeFees` using `compute_fe_amounts`.
 4. Run `RESET`, then `BT tests/unit/complaint`; no failure outside the baseline.
 5. Run `/aicodepath-verify` for Batch 3 and `CHECK`.
-6. With the owner's confirmation, commit Batch 3: `feat: add rate columns, migration, position pay rule and expense counter`.
-7. Mark T19 `DONE`.
+6. Mark T19 `DONE`.
+7. With the owner's confirmation, commit Batch 3: `feat: add rate columns, migration, position pay rule and expense counter`.
 
 **Done when**: `BT tests/unit/complaint/test_payment_fe_fees.py` exits 0; `CHECK` exits 0.
 
@@ -401,16 +402,16 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 **Why**: FE Fees and FE Conv Rate default from the executive and then stay fixed.
 **Agent**: aicodepath-fastapi-expert
 **Reviewer**: aicodepath-code-reviewer
-**Files**: `backend/services/complaint/services/payment_service.py`, new `backend/tests/unit/complaint/factories.py`, `backend/tests/unit/complaint/test_payment_fe_fees.py`, `backend/tests/unit/complaint/test_payments_api.py`, `backend/tests/unit/complaint/test_payment_service.py`
+**Files**: `backend/services/complaint/services/payment_service.py`, `backend/tests/unit/complaint/factories.py`, `backend/tests/unit/complaint/test_payment_fe_fees.py`, `backend/tests/unit/complaint/test_payments_api.py`, `backend/tests/unit/complaint/test_payment_service.py`
 
 **Steps**:
-1. Add `create_executive(...)` to `factories.py`. Write failing tests: create copies 300 and 5 and, with 20 KMs, reports 100 and 400; `conv_kms` is stored; a later employee rate change does not alter the record; changing the executive overwrites both, even with `None`; a blank stored value is filled on the next save (D3); create with an unknown, deleted or other-tenant executive raises `BusinessRuleViolationException` and stores nothing; updating a record whose unchanged executive was deleted succeeds; an executive without rates saves with `fe_fee` and `fe_conv_rate` `None` (D2); through the API, `feFee: "999"` in a create is ignored and the executive's rate is stored, and an unknown executive returns `422`.
+1. Extend `create_executive` with `rate_per_case`, `conveyance_rate` and `user_id` arguments. Write failing tests: create copies 300 and 5 and, with 20 KMs, reports 100 and 400; `conv_kms` is stored; a later employee rate change does not alter the record; changing the executive overwrites both, even with `None`; a blank stored value is filled on the next save (D3); create with an unknown, deleted or other-tenant executive raises `BusinessRuleViolationException` and stores nothing; updating a record whose unchanged executive was deleted succeeds; an executive without rates saves with `fe_fee` and `fe_conv_rate` `None` (D2); through the API, `feFee: "999"` in a create is ignored and the executive's rate is stored, and an unknown executive returns `422`.
 2. Run `BT tests/unit/complaint/test_payment_fe_fees.py`; the new cases fail.
 3. Extend `_employees_table` with `tenant_id`, `is_deleted`, `rate_per_case`, `conveyance_rate`; add a rate lookup by tenant that skips deleted rows. `create()`: require the executive, copy both rates, and pass `conv_kms=data.conv_kms`. `update()`: decide "executive changed" before the field loop; after it, overwrite both (required) or fill only blanks (optional).
 4. Replace the random executive IDs in the two existing test files with `create_executive`. Run `BT tests/unit/complaint`; no failure outside the baseline.
 5. Run `/aicodepath-verify` for Batch 4 and `CHECK`.
-6. With the owner's confirmation, commit Batch 4: `feat: add running voucher numbers, rate copying, client rate saving and role filtering`.
-7. Mark T28 `DONE`.
+6. Mark T28 `DONE`.
+7. With the owner's confirmation, commit Batch 4: `feat: add running voucher numbers, rate copying, client rate saving and role filtering`.
 
 **Done when**: `BT tests/unit/complaint/test_payment_fe_fees.py` exits 0; `CHECK` exits 0.
 
@@ -489,8 +490,8 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 3. Add `feFee, feConvRate, convKms, feConv, totalFeFees` (`string | null`) to the Work type and `convKms` to the request types. Add the block under Executive; preview with `computeFeFees`. Conv KMs is a text input (`inputMode="decimal"`) that accepts only `^(\d{1,5}(\.\d{0,2})?)?$`.
 4. Run `FT tests/pages/paymentsPage.test.tsx`; it passes.
 5. Run `/aicodepath-verify` for Batch 5 and `CHECK`.
-6. With the owner's confirmation, commit Batch 5: `feat: add pay fields, Work FE fee block, Commercials form and role filter control`.
-7. Mark T20 `DONE`.
+6. Mark T20 `DONE`.
+7. With the owner's confirmation, commit Batch 5: `feat: add pay fields, Work FE fee block, Commercials form and role filter control`.
 
 **Done when**: `FT tests/pages/paymentsPage.test.tsx` exits 0; `CHECK` exits 0.
 
@@ -569,8 +570,8 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 3. Add `is_field_executive_user(user_id, tenant_id) -> bool` (join `employees` and `positions` through `table()`, skipping deleted rows). In the create and update routes, raise `AuthzInsufficientPermissionException` before saving, unless the caller has `SUPER_ADMIN`.
 4. Run `BT tests/unit/complaint`; no failure outside the baseline.
 5. Run `/aicodepath-verify` for Batch 6 and `CHECK`.
-6. With the owner's confirmation, commit Batch 6: `feat: show rates, apply role filter, add invoice client names and restrict Conv KMs`.
-7. Mark T32 `DONE`.
+6. Mark T32 `DONE`.
+7. With the owner's confirmation, commit Batch 6: `feat: show rates, apply role filter, add invoice client names and restrict Conv KMs`.
 
 **Done when**: `BT tests/unit/complaint/test_payment_fe_permissions.py` exits 0; `CHECK` exits 0.
 
@@ -618,8 +619,8 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 3. Change the header text.
 4. Run `FT tests/pages/expenseApprovalsPage.test.tsx`; it passes.
 5. Run `/aicodepath-verify` for Batch 7 and `CHECK`.
-6. With the owner's confirmation, commit Batch 7: `feat: add invoice list columns, Work export columns and Voucher # header`.
-7. Mark T30 `DONE`.
+6. Mark T30 `DONE`.
+7. With the owner's confirmation, commit Batch 7: `feat: add invoice list columns, Work export columns and Voucher # header`.
 
 **Done when**: `FT tests/pages/expenseApprovalsPage.test.tsx` exits 0; `CHECK` exits 0.
 
@@ -638,8 +639,8 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 4. Run `/aicodepath-verify`: all checks, no regressions. Record the batch reviews and the security review of T32.
 5. Run `cd frontend && npm run build` and `CHECK`.
 6. Run `/aicodepath-acceptance`: every design section 8 criterion, one by one. Ask the owner to check the seven changes on screen (PRD User Acceptance).
-7. With the owner's confirmation, commit: `docs: operations enhancements acceptance`. Push and open the pull request only on a further confirmation.
-8. Mark T33 `DONE`.
+7. Mark T33 `DONE`.
+8. With the owner's confirmation, commit: `docs: operations enhancements acceptance`. Push and open the pull request only on a further confirmation.
 
 **Done when**: every PRD functional and quality item and design section 8 criterion is recorded as passed with evidence; the owner has confirmed the seven screens; `CHECK` and the build exit 0.
 
@@ -649,7 +650,7 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 
 - [x] Branch `feature/operations-enhancements` created from `main` (`6ebcb3b`). No separate worktree.
 - [x] Commit: documents and frontend baseline (`97a34b0`)
-- [ ] Commit: plan and task files
+- [x] Commit: plan and task files (`488117f`)
 - [ ] Commit: T2 — Super Admin dropdown fix
 - [ ] Commit: Batch 1 — T1, T3, T4
 - [ ] Commit: Batch 2 — T6, T7, T8, T9, T12
