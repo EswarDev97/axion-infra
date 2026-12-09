@@ -7,10 +7,8 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import List, Optional, Tuple
 from uuid import UUID
-import secrets
-import string
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -51,11 +49,24 @@ class ExpenseService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    def _generate_request_number(self) -> str:
-        """Generate unique expense request number."""
-        chars = string.digits
-        random_part = ''.join(secrets.choice(chars) for _ in range(8))
-        return f"EXP-{random_part}"
+    async def _next_request_number(self, tenant_id: UUID) -> str:
+        """Issue the tenant's next running voucher number (EXP-00001, ...).
+
+        The upsert runs in the caller's transaction and holds the tenant's
+        counter row until it commits, so concurrent creates queue up and a
+        create that rolls back gives its number back: no gaps, no duplicates.
+        """
+        result = await self.db.execute(
+            text(
+                "INSERT INTO expense_number_counters (tenant_id, last_number) "
+                "VALUES (:tenant_id, 1) "
+                "ON CONFLICT (tenant_id) DO UPDATE "
+                "SET last_number = expense_number_counters.last_number + 1 "
+                "RETURNING last_number"
+            ),
+            {"tenant_id": tenant_id},
+        )
+        return f"EXP-{result.scalar_one():05d}"
 
     # ==================== Category ====================
 
@@ -207,7 +218,7 @@ class ExpenseService:
                 "Due Date must be greater than or equal to Expense Date"
             )
 
-        request_number = self._generate_request_number()
+        request_number = await self._next_request_number(tenant_id)
 
         # Calculate initial total amount
         initial_amount = amount if amount is not None else Decimal("0.00")

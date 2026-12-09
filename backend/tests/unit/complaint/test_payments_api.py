@@ -130,6 +130,10 @@ class TestCreatePayment:
     ):
         """Test creating a payment via the API returns 201 with a
         PaymentResponse-shaped body wrapped in ApiResponse."""
+        from .factories import create_executive
+
+        executive = await create_executive(db_session, test_tenant.id)
+
         client = await _create_client(db_session, test_tenant, test_user)
 
         payload = {
@@ -138,7 +142,7 @@ class TestCreatePayment:
             "vehicleType": "FOUR_WHEELER",
             "clientId": str(client.id),
             "vehicleRegistrationNumber": "KA01AB1234",
-            "executiveEmployeeId": str(uuid4()),
+            "executiveEmployeeId": str(executive.id),
             "caseStatus": "ASSIGNED",
             "billingStatus": "COMPANY_BILLING",
         }
@@ -179,6 +183,10 @@ class TestCreatePayment:
         vehicle registration number succeeds — only UTR Number is unique;
         duplicate vehicle numbers are allowed (flagged as a non-blocking
         warning in the UI, not enforced server-side)."""
+        from .factories import create_executive
+
+        executive = await create_executive(db_session, test_tenant.id)
+
         client = await _create_client(db_session, test_tenant, test_user)
 
         payload = {
@@ -187,7 +195,7 @@ class TestCreatePayment:
             "vehicleType": "FOUR_WHEELER",
             "clientId": str(client.id),
             "vehicleRegistrationNumber": "KA01AB1999",
-            "executiveEmployeeId": str(uuid4()),
+            "executiveEmployeeId": str(executive.id),
             "caseStatus": "ASSIGNED",
             "billingStatus": "COMPANY_BILLING",
         }

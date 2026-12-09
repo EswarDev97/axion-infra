@@ -8,7 +8,8 @@ from decimal import Decimal
 from typing import List, Mapping, Optional, Tuple
 from uuid import UUID
 
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import DateTime, String, column, func, or_, select, table, text
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from uuid import uuid4 as generate_uuid
@@ -24,6 +25,24 @@ from shared.security import hash_password
 from ..models import Employee, Position, Department
 from ..schemas.employee import EmployeeFilters
 
+
+# The role filter reads auth-service tables. hr-service ships only its own
+# service code plus shared, so an ORM import of services.auth models would
+# fail at startup; both services share one database, so lightweight Core
+# table() references are used instead (same approach as complaint-service).
+_user_tenant_roles = table(
+    "user_tenant_roles",
+    column("user_id", PGUUID(as_uuid=True)),
+    column("tenant_id", PGUUID(as_uuid=True)),
+    column("role_id", PGUUID(as_uuid=True)),
+    column("revoked_at", DateTime),
+)
+_roles = table(
+    "roles",
+    column("id", PGUUID(as_uuid=True)),
+    column("tenant_id", PGUUID(as_uuid=True)),
+    column("code", String),
+)
 
 FIELD_EXECUTIVE_POSITION_TITLE = "Field Executive"
 
@@ -311,6 +330,26 @@ class EmployeeService:
                         Employee.employee_code.ilike(search_term)
                     )
                 )
+            if filters.role:
+                # Applied here, before the count and the page, so totals are
+                # right. Both the grant and the role must belong to this tenant.
+                holds_role = (
+                    select(_roles.c.id)
+                    .select_from(
+                        _user_tenant_roles.join(
+                            _roles, _roles.c.id == _user_tenant_roles.c.role_id
+                        )
+                    )
+                    .where(
+                        _user_tenant_roles.c.user_id == Employee.user_id,
+                        _user_tenant_roles.c.tenant_id == tenant_id,
+                        _user_tenant_roles.c.revoked_at.is_(None),
+                        _roles.c.tenant_id == tenant_id,
+                        _roles.c.code == filters.role,
+                    )
+                    .exists()
+                )
+                base_query = base_query.where(holds_role)
 
         # Count
         count_stmt = select(func.count()).select_from(base_query.subquery())

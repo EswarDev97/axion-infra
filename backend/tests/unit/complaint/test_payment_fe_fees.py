@@ -12,11 +12,12 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any, Optional
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from pydantic import ValidationError
-from sqlalchemy import Numeric
+from sqlalchemy import Numeric, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.complaint.fe_fees import FeAmounts, compute_fe_amounts
 from services.complaint.schemas.payment import (
@@ -331,3 +332,411 @@ class TestFeFieldsThroughTheApi:
         assert listed.status_code == 200, listed.text
         item = listed.json()["data"]["items"][0]
         assert {key: item[key] for key in expected} == expected
+
+
+# --- Rate copying from the executive (T28) -----------------------------------
+#
+# fe_fee and fe_conv_rate are copied from the executive's Rate per Case and
+# Conv Rate when a Work record is saved, then stay fixed: a later change to
+# the employee does not alter the record.
+
+
+async def _create_work(
+    db: AsyncSession,
+    tenant_id: UUID,
+    user_id: UUID,
+    executive_id: UUID,
+    *,
+    conv_kms: Optional[str] = None,
+):
+    from services.complaint.services.payment_service import PaymentService
+
+    from .factories import create_client
+
+    client = await create_client(db, tenant_id, user_id)
+    return await PaymentService(db).create(
+        PaymentCreateRequest.model_validate(
+            _create_payload(
+                clientId=client.id,
+                vehicleRegistrationNumber=f"KA01{uuid4().hex[:6].upper()}",
+                executiveEmployeeId=executive_id,
+                **({"convKms": conv_kms} if conv_kms is not None else {}),
+            )
+        ),
+        tenant_id,
+        user_id,
+    )
+
+
+async def _update_work(
+    db: AsyncSession, payment: Any, user_id: UUID, **changes: Any
+):
+    from services.complaint.services.payment_service import PaymentService
+
+    return await PaymentService(db).update(
+        payment, PaymentUpdateRequest.model_validate(changes), user_id
+    )
+
+
+async def _work_count(db: AsyncSession) -> int:
+    from services.complaint.models.payment import Payment
+
+    return (await db.execute(select(func.count()).select_from(Payment))).scalar_one()
+
+
+class TestRatesCopiedOnCreate:
+    @pytest.mark.asyncio
+    async def test_copies_both_rates_and_stores_conv_kms(
+        self, db_session: AsyncSession, test_tenant: Any, test_user: Any
+    ) -> None:
+        from .factories import create_executive
+
+        executive = await create_executive(
+            db_session,
+            test_tenant.id,
+            rate_per_case=Decimal("300"),
+            conveyance_rate=Decimal("5"),
+        )
+
+        payment = await _create_work(
+            db_session, test_tenant.id, test_user.id, executive.id, conv_kms="20"
+        )
+
+        assert payment.fe_fee == Decimal("300.00")
+        assert payment.fe_conv_rate == Decimal("5.00")
+        assert payment.conv_kms == Decimal("20.00")
+        response = PaymentResponse.model_validate(payment).model_dump(by_alias=True)
+        assert str(response["feConv"]) == "100.00"
+        assert str(response["totalFeFees"]) == "400.00"
+
+    @pytest.mark.asyncio
+    async def test_a_later_change_to_the_employee_does_not_alter_the_record(
+        self, db_session: AsyncSession, test_tenant: Any, test_user: Any
+    ) -> None:
+        from .factories import create_executive
+
+        executive = await create_executive(
+            db_session,
+            test_tenant.id,
+            rate_per_case=Decimal("300"),
+            conveyance_rate=Decimal("5"),
+        )
+        payment = await _create_work(
+            db_session, test_tenant.id, test_user.id, executive.id
+        )
+
+        executive.rate_per_case = Decimal("999")
+        executive.conveyance_rate = Decimal("9")
+        await db_session.commit()
+        await db_session.refresh(payment)
+
+        assert payment.fe_fee == Decimal("300.00")
+        assert payment.fe_conv_rate == Decimal("5.00")
+
+    @pytest.mark.asyncio
+    async def test_an_executive_without_rates_saves_with_blank_fee_and_rate(
+        self, db_session: AsyncSession, test_tenant: Any, test_user: Any
+    ) -> None:
+        from .factories import create_executive
+
+        executive = await create_executive(db_session, test_tenant.id)
+
+        payment = await _create_work(
+            db_session, test_tenant.id, test_user.id, executive.id, conv_kms="20"
+        )
+
+        assert payment.fe_fee is None
+        assert payment.fe_conv_rate is None
+        assert payment.conv_kms == Decimal("20.00")
+
+    @pytest.mark.asyncio
+    async def test_an_unknown_executive_is_rejected_and_nothing_is_stored(
+        self, db_session: AsyncSession, test_tenant: Any, test_user: Any
+    ) -> None:
+        from shared.exceptions import BusinessRuleViolationException
+
+        with pytest.raises(BusinessRuleViolationException):
+            await _create_work(db_session, test_tenant.id, test_user.id, uuid4())
+
+        assert await _work_count(db_session) == 0
+
+    @pytest.mark.asyncio
+    async def test_a_deleted_executive_is_rejected_and_nothing_is_stored(
+        self, db_session: AsyncSession, test_tenant: Any, test_user: Any
+    ) -> None:
+        from shared.exceptions import BusinessRuleViolationException
+
+        from .factories import create_executive
+
+        executive = await create_executive(db_session, test_tenant.id)
+        executive.is_deleted = True
+        await db_session.commit()
+
+        with pytest.raises(BusinessRuleViolationException):
+            await _create_work(db_session, test_tenant.id, test_user.id, executive.id)
+
+        assert await _work_count(db_session) == 0
+
+    @pytest.mark.asyncio
+    async def test_another_tenants_executive_is_rejected_and_nothing_is_stored(
+        self,
+        db_session: AsyncSession,
+        test_tenant: Any,
+        test_tenant_2: Any,
+        test_user: Any,
+    ) -> None:
+        from shared.exceptions import BusinessRuleViolationException
+
+        from .factories import create_executive
+
+        foreign = await create_executive(db_session, test_tenant_2.id)
+
+        with pytest.raises(BusinessRuleViolationException):
+            await _create_work(db_session, test_tenant.id, test_user.id, foreign.id)
+
+        assert await _work_count(db_session) == 0
+
+
+class TestRatesOnUpdate:
+    @pytest.mark.asyncio
+    async def test_changing_the_executive_overwrites_both_rates_even_with_blank(
+        self, db_session: AsyncSession, test_tenant: Any, test_user: Any
+    ) -> None:
+        from .factories import create_executive
+
+        first = await create_executive(
+            db_session,
+            test_tenant.id,
+            rate_per_case=Decimal("300"),
+            conveyance_rate=Decimal("5"),
+        )
+        with_rates = await create_executive(
+            db_session,
+            test_tenant.id,
+            rate_per_case=Decimal("100"),
+            conveyance_rate=Decimal("2"),
+        )
+        without_rates = await create_executive(db_session, test_tenant.id)
+        payment = await _create_work(
+            db_session, test_tenant.id, test_user.id, first.id
+        )
+
+        payment = await _update_work(
+            db_session, payment, test_user.id, executiveEmployeeId=with_rates.id
+        )
+        assert (payment.fe_fee, payment.fe_conv_rate) == (
+            Decimal("100.00"),
+            Decimal("2.00"),
+        )
+
+        payment = await _update_work(
+            db_session, payment, test_user.id, executiveEmployeeId=without_rates.id
+        )
+        assert (payment.fe_fee, payment.fe_conv_rate) == (None, None)
+
+    @pytest.mark.asyncio
+    async def test_changing_to_an_unknown_executive_is_rejected_and_nothing_changes(
+        self, db_session: AsyncSession, test_tenant: Any, test_user: Any
+    ) -> None:
+        from shared.exceptions import BusinessRuleViolationException
+
+        from .factories import create_executive
+
+        executive = await create_executive(
+            db_session,
+            test_tenant.id,
+            rate_per_case=Decimal("300"),
+            conveyance_rate=Decimal("5"),
+        )
+        executive_id = executive.id  # the rollback below expires `executive`
+        payment = await _create_work(
+            db_session, test_tenant.id, test_user.id, executive_id
+        )
+
+        with pytest.raises(BusinessRuleViolationException):
+            await _update_work(
+                db_session,
+                payment,
+                test_user.id,
+                executiveEmployeeId=uuid4(),
+                caseStatus="SCHEDULED",
+            )
+        await db_session.rollback()
+        await db_session.refresh(payment)
+
+        assert payment.executive_employee_id == executive_id
+        assert payment.case_status == "ASSIGNED"
+        assert (payment.fe_fee, payment.fe_conv_rate) == (
+            Decimal("300.00"),
+            Decimal("5.00"),
+        )
+
+    @pytest.mark.asyncio
+    async def test_a_blank_stored_value_is_filled_from_the_executive_on_the_next_save(
+        self, db_session: AsyncSession, test_tenant: Any, test_user: Any
+    ) -> None:
+        from .factories import create_executive
+
+        executive = await create_executive(db_session, test_tenant.id)
+        payment = await _create_work(
+            db_session, test_tenant.id, test_user.id, executive.id
+        )
+        assert (payment.fe_fee, payment.fe_conv_rate) == (None, None)
+
+        executive.rate_per_case = Decimal("300")
+        executive.conveyance_rate = Decimal("5")
+        await db_session.commit()
+        payment = await _update_work(
+            db_session, payment, test_user.id, caseStatus="SCHEDULED"
+        )
+
+        assert (payment.fe_fee, payment.fe_conv_rate) == (
+            Decimal("300.00"),
+            Decimal("5.00"),
+        )
+
+    @pytest.mark.asyncio
+    async def test_a_stored_value_is_kept_and_only_the_blank_one_is_filled(
+        self, db_session: AsyncSession, test_tenant: Any, test_user: Any
+    ) -> None:
+        from .factories import create_executive
+
+        # Created with only a conveyance rate: the fee is blank on the record.
+        executive = await create_executive(
+            db_session, test_tenant.id, conveyance_rate=Decimal("5")
+        )
+        payment = await _create_work(
+            db_session, test_tenant.id, test_user.id, executive.id
+        )
+        assert (payment.fe_fee, payment.fe_conv_rate) == (None, Decimal("5.00"))
+
+        executive.rate_per_case = Decimal("300")
+        executive.conveyance_rate = Decimal("6")
+        await db_session.commit()
+        payment = await _update_work(
+            db_session, payment, test_user.id, caseStatus="SCHEDULED"
+        )
+
+        assert payment.fe_fee == Decimal("300.00")
+        assert payment.fe_conv_rate == Decimal("5.00")
+
+    @pytest.mark.asyncio
+    async def test_resending_the_same_executive_counts_as_unchanged(
+        self, db_session: AsyncSession, test_tenant: Any, test_user: Any
+    ) -> None:
+        from .factories import create_executive
+
+        executive = await create_executive(
+            db_session,
+            test_tenant.id,
+            rate_per_case=Decimal("300"),
+            conveyance_rate=Decimal("5"),
+        )
+        payment = await _create_work(
+            db_session, test_tenant.id, test_user.id, executive.id
+        )
+        executive.rate_per_case = Decimal("999")
+        executive.conveyance_rate = Decimal("9")
+        await db_session.commit()
+
+        payment = await _update_work(
+            db_session, payment, test_user.id, executiveEmployeeId=executive.id
+        )
+
+        assert (payment.fe_fee, payment.fe_conv_rate) == (
+            Decimal("300.00"),
+            Decimal("5.00"),
+        )
+
+    @pytest.mark.asyncio
+    async def test_a_record_whose_unchanged_executive_was_deleted_still_saves(
+        self, db_session: AsyncSession, test_tenant: Any, test_user: Any
+    ) -> None:
+        from .factories import create_executive
+
+        executive = await create_executive(
+            db_session,
+            test_tenant.id,
+            rate_per_case=Decimal("300"),
+            conveyance_rate=Decimal("5"),
+        )
+        payment = await _create_work(
+            db_session, test_tenant.id, test_user.id, executive.id
+        )
+        executive.is_deleted = True
+        await db_session.commit()
+
+        payment = await _update_work(
+            db_session, payment, test_user.id, caseStatus="SCHEDULED", convKms="12"
+        )
+
+        assert payment.case_status == "SCHEDULED"
+        assert payment.conv_kms == Decimal("12.00")
+        assert (payment.fe_fee, payment.fe_conv_rate) == (
+            Decimal("300.00"),
+            Decimal("5.00"),
+        )
+
+
+class TestRateCopyingThroughTheApi:
+    @pytest.mark.asyncio
+    async def test_create_ignores_a_client_sent_fee_and_stores_the_executives_rate(
+        self, payments_client: Any, db_session: AsyncSession, test_tenant: Any, test_user: Any
+    ) -> None:
+        from .factories import create_client, create_executive
+
+        client = await create_client(db_session, test_tenant.id, test_user.id)
+        executive = await create_executive(
+            db_session,
+            test_tenant.id,
+            rate_per_case=Decimal("300"),
+            conveyance_rate=Decimal("5"),
+        )
+
+        response = await payments_client.post(
+            "/api/v1/complaints/payments",
+            json={
+                "caseReference": "CASE-FE-POST",
+                "caseType": "RETAIL",
+                "vehicleType": "TWO_WHEELER",
+                "clientId": str(client.id),
+                "vehicleRegistrationNumber": "KA01FE0003",
+                "executiveEmployeeId": str(executive.id),
+                "billingStatus": "COMPANY_BILLING",
+                "convKms": "20",
+                "feFee": "999",
+                "feConvRate": "999",
+            },
+        )
+
+        assert response.status_code == 201, response.text
+        data = response.json()["data"]
+        assert data["feFee"] == "300.00"
+        assert data["feConvRate"] == "5.00"
+        assert data["convKms"] == "20.00"
+        assert data["feConv"] == "100.00"
+        assert data["totalFeFees"] == "400.00"
+
+    @pytest.mark.asyncio
+    async def test_create_with_an_unknown_executive_returns_422(
+        self, payments_client: Any, db_session: AsyncSession, test_tenant: Any, test_user: Any
+    ) -> None:
+        from .factories import create_client
+
+        client = await create_client(db_session, test_tenant.id, test_user.id)
+
+        response = await payments_client.post(
+            "/api/v1/complaints/payments",
+            json={
+                "caseReference": "CASE-FE-NOEXEC",
+                "caseType": "RETAIL",
+                "vehicleType": "TWO_WHEELER",
+                "clientId": str(client.id),
+                "vehicleRegistrationNumber": "KA01FE0004",
+                "executiveEmployeeId": str(uuid4()),
+                "billingStatus": "COMPANY_BILLING",
+            },
+        )
+
+        assert response.status_code == 422, response.text
+        assert await _work_count(db_session) == 0

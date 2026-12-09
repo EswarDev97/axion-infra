@@ -423,11 +423,14 @@ class TestPayRuleOnUpdate:
 
 @pytest_asyncio.fixture
 async def hr_client(db_session, test_tenant, test_user):
-    """Employees router with hr:create:all and hr:update:all."""
+    """Employees router with create, update, read and payments access."""
     from tests.unit.hr.test_employees_api import _make_employees_client
 
     async for client in _make_employees_client(
-        db_session, test_tenant, test_user, ["hr:create:all", "hr:update:all"]
+        db_session,
+        test_tenant,
+        test_user,
+        ["hr:create:all", "hr:update:all", "hr:read:all", "payments:read"],
     ):
         yield client
 
@@ -495,3 +498,86 @@ class TestPayRuleThroughTheApi:
         await db_session.refresh(employee)
         assert employee.salary == Decimal("40000.00")
         assert employee.rate_per_case is None
+
+
+class TestRatesInResponses:
+    @pytest.mark.asyncio
+    async def test_create_read_and_list_return_the_rates(
+        self, hr_client, db_session, test_tenant, test_user
+    ):
+        field = await _position(db_session, test_tenant.id, FIELD_EXECUTIVE)
+        employee = await _create(
+            db_session,
+            test_tenant,
+            test_user,
+            field,
+            rate_per_case=Decimal("300"),
+            conveyance_rate=Decimal("5"),
+        )
+
+        fetched = await hr_client.get(f"/api/v1/hr/employees/{employee.id}")
+        listed = await hr_client.get("/api/v1/hr/employees")
+
+        assert fetched.status_code == 200, fetched.text
+        assert listed.status_code == 200, listed.text
+        for item in (fetched.json()["data"], listed.json()["data"]["items"][0]):
+            assert item["ratePerCase"] == "300.00"
+            assert item["convRate"] == "5.00"
+
+    @pytest.mark.asyncio
+    async def test_put_response_returns_the_saved_rates(
+        self, hr_client, db_session, test_tenant, test_user
+    ):
+        field = await _position(db_session, test_tenant.id, FIELD_EXECUTIVE)
+        employee = await _create(db_session, test_tenant, test_user, field)
+
+        response = await hr_client.put(
+            f"/api/v1/hr/employees/{employee.id}",
+            json={"ratePerCase": "300", "convRate": "5"},
+        )
+
+        assert response.status_code == 200, response.text
+        # The save echoes the values as sent ("300"); a fresh read pads to 2
+        # decimals ("300.00"), like salary. Compare the amounts.
+        assert Decimal(response.json()["data"]["ratePerCase"]) == Decimal("300")
+        assert Decimal(response.json()["data"]["convRate"]) == Decimal("5")
+
+    @pytest.mark.asyncio
+    async def test_other_positions_return_null_rates(
+        self, hr_client, db_session, test_tenant, test_user
+    ):
+        office = await _position(db_session, test_tenant.id, OFFICE_POSITION)
+        employee = await _create(
+            db_session, test_tenant, test_user, office, salary=Decimal("40000")
+        )
+
+        fetched = await hr_client.get(f"/api/v1/hr/employees/{employee.id}")
+
+        assert fetched.json()["data"]["ratePerCase"] is None
+        assert fetched.json()["data"]["convRate"] is None
+        assert fetched.json()["data"]["salary"] == "40000.00"
+
+    @pytest.mark.asyncio
+    async def test_field_executives_return_rates_and_never_a_salary(
+        self, hr_client, db_session, test_tenant, test_user
+    ):
+        field = await _position(db_session, test_tenant.id, FIELD_EXECUTIVE)
+        employee = await _create(
+            db_session,
+            test_tenant,
+            test_user,
+            field,
+            rate_per_case=Decimal("300"),
+            conveyance_rate=Decimal("5"),
+        )
+        # A salary recorded before the pay rule existed must not leak either.
+        employee.salary = Decimal("1000")
+        await db_session.commit()
+
+        response = await hr_client.get("/api/v1/hr/employees/field-executives")
+
+        assert response.status_code == 200, response.text
+        [item] = response.json()["data"]["items"]
+        assert item["ratePerCase"] == "300.00"
+        assert item["convRate"] == "5.00"
+        assert item["salary"] is None

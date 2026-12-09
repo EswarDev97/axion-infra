@@ -99,6 +99,8 @@ class EmployeeFilters(BaseModel):
     status: Optional[str] = None
     employment_type: Optional[str] = Field(None, alias="employmentType")
     search: Optional[str] = None
+    # Role code, e.g. "MANAGER": employees whose user holds it in this tenant.
+    role: Optional[str] = None
 
     model_config = ConfigDict(populate_by_name=True)
 

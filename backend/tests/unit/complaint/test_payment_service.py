@@ -94,8 +94,12 @@ class TestPaymentServiceCreate:
         from services.complaint.schemas.payment import PaymentCreateRequest
         from services.complaint.services.payment_service import PaymentService
 
+        from .factories import create_executive
+
+        executive = await create_executive(db_session, test_tenant.id)
+
         client = await _create_client(db_session, test_tenant, test_user)
-        executive_id = uuid4()
+        executive_id = executive.id
 
         data = PaymentCreateRequest(
             case_reference="CASE-2026-0001",
@@ -153,6 +157,10 @@ class TestPaymentServiceCreate:
         )
         from services.complaint.services.payment_service import PaymentService
 
+        from .factories import create_executive
+
+        executive = await create_executive(db_session, test_tenant.id)
+
         client = await _create_client(db_session, test_tenant, test_user)
         service = PaymentService(db_session)
 
@@ -163,7 +171,7 @@ class TestPaymentServiceCreate:
                 vehicle_type="FOUR_WHEELER",
                 client_id=client.id,
                 vehicle_registration_number="KA01AB0088",
-                executive_employee_id=uuid4(),
+                executive_employee_id=executive.id,
                 case_status="ASSIGNED",
                 billing_status="COMPANY_BILLING",
             ),
@@ -193,6 +201,10 @@ class TestPaymentServiceUniqueFields:
         from services.complaint.schemas.payment import PaymentCreateRequest
         from services.complaint.services.payment_service import PaymentService
 
+        from .factories import create_executive
+
+        executive = await create_executive(db_session, test_tenant.id)
+
         client = await _create_client(db_session, test_tenant, test_user)
         service = PaymentService(db_session)
 
@@ -203,7 +215,7 @@ class TestPaymentServiceUniqueFields:
                 vehicle_type="FOUR_WHEELER",
                 client_id=client.id,
                 vehicle_registration_number="KA01AB9999",
-                executive_employee_id=uuid4(),
+                executive_employee_id=executive.id,
                 case_status="ASSIGNED",
                 billing_status="COMPANY_BILLING",
             ),
@@ -218,7 +230,7 @@ class TestPaymentServiceUniqueFields:
                 vehicle_type="FOUR_WHEELER",
                 client_id=client.id,
                 vehicle_registration_number="KA01AB9999",
-                executive_employee_id=uuid4(),
+                executive_employee_id=executive.id,
                 case_status="ASSIGNED",
                 billing_status="COMPANY_BILLING",
             ),
@@ -235,6 +247,10 @@ class TestPaymentServiceUniqueFields:
         from services.complaint.services.payment_service import PaymentService
         from shared.exceptions import ResourceAlreadyExistsException
 
+        from .factories import create_executive
+
+        executive = await create_executive(db_session, test_tenant.id)
+
         client = await _create_client(db_session, test_tenant, test_user)
         service = PaymentService(db_session)
 
@@ -245,7 +261,7 @@ class TestPaymentServiceUniqueFields:
                 vehicle_type="FOUR_WHEELER",
                 client_id=client.id,
                 vehicle_registration_number="KA01AB8001",
-                executive_employee_id=uuid4(),
+                executive_employee_id=executive.id,
                 case_status="ASSIGNED",
                 billing_status="CUSTOMER_BILLING",
                 payment_mode="TRANSFER",
@@ -265,7 +281,7 @@ class TestPaymentServiceUniqueFields:
                     vehicle_type="FOUR_WHEELER",
                     client_id=client.id,
                     vehicle_registration_number="KA01AB8002",
-                    executive_employee_id=uuid4(),
+                    executive_employee_id=executive.id,
                     case_status="ASSIGNED",
                     billing_status="CUSTOMER_BILLING",
                     payment_mode="TRANSFER",
@@ -295,6 +311,11 @@ class TestPaymentServiceUniqueFields:
         await db_session.commit()
         await db_session.refresh(other_tenant)
 
+        from .factories import create_executive
+
+        executive_a = await create_executive(db_session, test_tenant.id)
+        executive_b = await create_executive(db_session, other_tenant.id)
+
         client_a = await _create_client(db_session, test_tenant, test_user)
         client_b = await _create_client(db_session, other_tenant, test_user)
 
@@ -306,7 +327,7 @@ class TestPaymentServiceUniqueFields:
                 vehicle_type="FOUR_WHEELER",
                 client_id=client_a.id,
                 vehicle_registration_number="KA01AB7777",
-                executive_employee_id=uuid4(),
+                executive_employee_id=executive_a.id,
                 case_status="ASSIGNED",
                 billing_status="COMPANY_BILLING",
             ),
@@ -322,7 +343,7 @@ class TestPaymentServiceUniqueFields:
                 vehicle_type="FOUR_WHEELER",
                 client_id=client_b.id,
                 vehicle_registration_number="KA01AB7777",
-                executive_employee_id=uuid4(),
+                executive_employee_id=executive_b.id,
                 case_status="ASSIGNED",
                 billing_status="COMPANY_BILLING",
             ),
@@ -337,6 +358,10 @@ class TestPaymentServiceUniqueFields:
         from services.complaint.schemas.payment import PaymentCreateRequest
         from services.complaint.services.payment_service import PaymentService
 
+        from .factories import create_executive
+
+        executive = await create_executive(db_session, test_tenant.id)
+
         client = await _create_client(db_session, test_tenant, test_user)
         service = PaymentService(db_session)
 
@@ -347,7 +372,7 @@ class TestPaymentServiceUniqueFields:
                 vehicle_type="FOUR_WHEELER",
                 client_id=client.id,
                 vehicle_registration_number="KA01AB6666",
-                executive_employee_id=uuid4(),
+                executive_employee_id=executive.id,
                 case_status="ASSIGNED",
                 billing_status="COMPANY_BILLING",
             ),
@@ -365,7 +390,7 @@ class TestPaymentServiceUniqueFields:
                 vehicle_type="FOUR_WHEELER",
                 client_id=client.id,
                 vehicle_registration_number="KA01AB6666",
-                executive_employee_id=uuid4(),
+                executive_employee_id=executive.id,
                 case_status="ASSIGNED",
                 billing_status="COMPANY_BILLING",
             ),
@@ -385,6 +410,10 @@ class TestPaymentServiceUniqueFields:
         )
         from services.complaint.services.payment_service import PaymentService
 
+        from .factories import create_executive
+
+        executive = await create_executive(db_session, test_tenant.id)
+
         client = await _create_client(db_session, test_tenant, test_user)
         service = PaymentService(db_session)
 
@@ -395,7 +424,7 @@ class TestPaymentServiceUniqueFields:
                 vehicle_type="FOUR_WHEELER",
                 client_id=client.id,
                 vehicle_registration_number="KA01AB5001",
-                executive_employee_id=uuid4(),
+                executive_employee_id=executive.id,
                 case_status="ASSIGNED",
                 billing_status="COMPANY_BILLING",
             ),
@@ -409,7 +438,7 @@ class TestPaymentServiceUniqueFields:
                 vehicle_type="FOUR_WHEELER",
                 client_id=client.id,
                 vehicle_registration_number="KA01AB5002",
-                executive_employee_id=uuid4(),
+                executive_employee_id=executive.id,
                 case_status="ASSIGNED",
                 billing_status="COMPANY_BILLING",
             ),
@@ -435,6 +464,10 @@ class TestPaymentServiceUniqueFields:
         )
         from services.complaint.services.payment_service import PaymentService
 
+        from .factories import create_executive
+
+        executive = await create_executive(db_session, test_tenant.id)
+
         client = await _create_client(db_session, test_tenant, test_user)
         service = PaymentService(db_session)
 
@@ -445,7 +478,7 @@ class TestPaymentServiceUniqueFields:
                 vehicle_type="FOUR_WHEELER",
                 client_id=client.id,
                 vehicle_registration_number="KA01AB4444",
-                executive_employee_id=uuid4(),
+                executive_employee_id=executive.id,
                 case_status="ASSIGNED",
                 billing_status="COMPANY_BILLING",
             ),

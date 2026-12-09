@@ -54,6 +54,8 @@ def _employee_to_response(emp, role: str = None) -> EmployeeResponse:
         status=emp.status,
         employmentType=emp.employment_type,
         salary=emp.salary,
+        ratePerCase=emp.rate_per_case,
+        convRate=emp.conveyance_rate,
         role=role,
         userId=emp.user_id,
         tenantId=emp.tenant_id,
@@ -253,8 +255,12 @@ async def list_field_executives(
         employees = await service.list_by_position_title(user.tenant_id, "Field Executive")
 
         role_map = await _get_employee_roles(db, employees)
+        # Payments-only callers read this list, so never expose a salary here;
+        # the Work form only needs the rates.
         items = [
-            _employee_to_response(e, role=role_map.get(str(e.user_id)))
+            _employee_to_response(e, role=role_map.get(str(e.user_id))).model_copy(
+                update={"salary": None}
+            )
             for e in employees
         ]
 

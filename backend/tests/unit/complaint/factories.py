@@ -7,6 +7,8 @@ of a Field Executive.
 """
 
 from datetime import date
+from decimal import Decimal
+from typing import Optional
 from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,8 +36,18 @@ async def create_client(db: AsyncSession, tenant_id: UUID, user_id: UUID) -> Cli
     return client
 
 
-async def create_executive(db: AsyncSession, tenant_id: UUID) -> Employee:
-    """An active employee whose position title is "Field Executive"."""
+async def create_executive(
+    db: AsyncSession,
+    tenant_id: UUID,
+    rate_per_case: Optional[Decimal] = None,
+    conveyance_rate: Optional[Decimal] = None,
+    user_id: Optional[UUID] = None,
+) -> Employee:
+    """An active employee whose position title is "Field Executive".
+
+    rate_per_case / conveyance_rate are the Rate per Case and Conv Rate on
+    the employee record; user_id links the login a Field Executive uses.
+    """
     position = Position(
         tenant_id=tenant_id,
         title="Field Executive",
@@ -52,6 +64,9 @@ async def create_executive(db: AsyncSession, tenant_id: UUID) -> Employee:
         email=f"field.executive.{uuid4().hex[:8]}@example.com",
         position_id=position.id,
         date_of_joining=date.today(),
+        rate_per_case=rate_per_case,
+        conveyance_rate=conveyance_rate,
+        user_id=user_id,
     )
     db.add(employee)
     await db.commit()

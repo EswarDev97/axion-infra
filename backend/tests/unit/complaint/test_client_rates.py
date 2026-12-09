@@ -165,3 +165,88 @@ class TestClientRateColumns:
         assert client.four_wheeler_rate == Decimal("200.00")
         assert client.commercial_rate is None
         assert client.conveyance_rate == Decimal("6.25")
+
+
+class TestClientServiceSavesRates:
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    async def test_create_stores_the_four_rates_and_the_tax_defaults(
+        self, db_session: Any, test_tenant: Any, test_user: Any
+    ) -> None:
+        from services.complaint.services.client_service import ClientService
+
+        client = await ClientService(db_session).create(
+            ClientCreateRequest.model_validate(
+                _create_payload(
+                    twoWheelerRate="100.50",
+                    fourWheelerRate="200",
+                    commercialRate="300.25",
+                    convRate="7",
+                    defaultTaxType="IGST",
+                    defaultTaxRate="18",
+                )
+            ),
+            test_tenant.id,
+            test_user.id,
+        )
+
+        assert client.two_wheeler_rate == Decimal("100.50")
+        assert client.four_wheeler_rate == Decimal("200.00")
+        assert client.commercial_rate == Decimal("300.25")
+        assert client.conveyance_rate == Decimal("7.00")
+        assert client.default_tax_type == "IGST"
+        assert client.default_tax_rate == Decimal("18.00")
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    async def test_create_without_rates_or_tax_type_stores_nulls_and_none(
+        self, db_session: Any, test_tenant: Any, test_user: Any
+    ) -> None:
+        from services.complaint.services.client_service import ClientService
+
+        client = await ClientService(db_session).create(
+            ClientCreateRequest.model_validate(_create_payload()),
+            test_tenant.id,
+            test_user.id,
+        )
+
+        assert client.default_tax_type == "NONE"
+        assert client.default_tax_rate is None
+        assert all(getattr(client, name) is None for name in RATE_ATTRIBUTES)
+
+    @pytest.mark.unit
+    @pytest.mark.asyncio
+    async def test_update_changes_clears_and_keeps_rates(
+        self, db_session: Any, test_tenant: Any, test_user: Any
+    ) -> None:
+        from services.complaint.models.client import Client
+        from services.complaint.services.client_service import ClientService
+
+        stored = Client(
+            tenant_id=test_tenant.id,
+            name="Rated Client",
+            code="RATED-UPDATE",
+            type="CLIENT",
+            is_active=True,
+            two_wheeler_rate=Decimal("100.00"),
+            four_wheeler_rate=Decimal("200.00"),
+            commercial_rate=Decimal("300.00"),
+            conveyance_rate=Decimal("7.00"),
+            created_by=test_user.id,
+            updated_by=test_user.id,
+        )
+        db_session.add(stored)
+        await db_session.commit()
+
+        updated = await ClientService(db_session).update(
+            stored,
+            ClientUpdateRequest.model_validate(
+                {"twoWheelerRate": "150", "commercialRate": None}
+            ),
+            test_user.id,
+        )
+
+        assert updated.two_wheeler_rate == Decimal("150.00")
+        assert updated.commercial_rate is None
+        assert updated.four_wheeler_rate == Decimal("200.00")
+        assert updated.conveyance_rate == Decimal("7.00")
