@@ -14,7 +14,12 @@ from enum import Enum
 from typing import List, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
+
+from ..fe_fees import compute_fe_amounts
+
+# Conv KMs is stored as NUMERIC(10,2) but capped at 99,999.99.
+_KMS_MAX = Decimal("99999.99")
 
 
 class CaseType(str, Enum):
@@ -137,6 +142,9 @@ class PaymentCreateRequest(BaseModel):
     utr_number: Optional[str] = Field(None, max_length=50, alias="utrNumber")
     transaction_datetime: Optional[datetime] = Field(None, alias="transactionDatetime")
     amount: Optional[Decimal] = Field(None, gt=0, decimal_places=2, alias="amount")
+    conv_kms: Optional[Decimal] = Field(
+        None, ge=0, le=_KMS_MAX, decimal_places=2, alias="convKms"
+    )
 
     @model_validator(mode="after")
     def validate_billing_matrix(self) -> "PaymentCreateRequest":
@@ -170,6 +178,9 @@ class PaymentUpdateRequest(BaseModel):
     utr_number: Optional[str] = Field(None, max_length=50, alias="utrNumber")
     transaction_datetime: Optional[datetime] = Field(None, alias="transactionDatetime")
     amount: Optional[Decimal] = Field(None, gt=0, decimal_places=2, alias="amount")
+    conv_kms: Optional[Decimal] = Field(
+        None, ge=0, le=_KMS_MAX, decimal_places=2, alias="convKms"
+    )
 
     @model_validator(mode="after")
     def validate_billing_matrix(self) -> "PaymentUpdateRequest":
@@ -208,8 +219,25 @@ class PaymentResponse(BaseModel):
     utr_number: Optional[str] = Field(None, alias="utrNumber")
     transaction_datetime: Optional[datetime] = Field(None, alias="transactionDatetime")
     amount: Optional[Decimal] = Field(None, alias="amount")
+    fe_fee: Optional[Decimal] = Field(None, alias="feFee")
+    fe_conv_rate: Optional[Decimal] = Field(None, alias="feConvRate")
+    conv_kms: Optional[Decimal] = Field(None, alias="convKms")
     created_at: datetime = Field(alias="createdAt")
     updated_at: datetime = Field(alias="updatedAt")
+
+    @computed_field(alias="feConv")
+    @property
+    def fe_conv(self) -> Optional[Decimal]:
+        """FE Conv Rate x Conv KMs; derived, never stored."""
+        return compute_fe_amounts(self.fe_fee, self.fe_conv_rate, self.conv_kms).fe_conv
+
+    @computed_field(alias="totalFeFees")
+    @property
+    def total_fe_fees(self) -> Optional[Decimal]:
+        """FE Fees + FE Conv; derived, never stored."""
+        return compute_fe_amounts(
+            self.fe_fee, self.fe_conv_rate, self.conv_kms
+        ).total_fe_fees
 
 
 class PaymentListResponse(BaseModel):

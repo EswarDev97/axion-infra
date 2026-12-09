@@ -104,6 +104,13 @@ class Payment(Base):
     )
     amount: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2), nullable=True)
 
+    # Field Executive fees. fe_fee and fe_conv_rate are copied from the
+    # executive when the record is saved; conv_kms is entered. FE Conv and
+    # Total FE Fees are derived in the response and never stored.
+    fe_fee: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)
+    fe_conv_rate: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)
+    conv_kms: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)
+
     # Soft delete
     is_deleted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)

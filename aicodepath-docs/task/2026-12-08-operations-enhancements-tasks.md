@@ -16,16 +16,16 @@ Plan: `aicodepath-docs/plan/2026-12-08-operations-enhancements-plan.md`
 | T7 | aicodepath-database-architect | [SPIKE] Rehearsal copy and merge downgrade probe | `alembic current` on the copy lists both revisions as head; ADR records the probe result | T1 | 2 | DONE |
 | T8 | aicodepath-python-expert | FE amount calculation | `BT tests/unit/complaint/test_payment_fe_fees.py` exits 0 | T1 | 2 | DONE |
 | T9 | aicodepath-fastapi-expert | Work search by UTR number | `BT tests/unit/complaint/test_payment_utr_search.py` exits 0 | T1 | 2 | DONE |
-| T10 | aicodepath-python-expert | Expense number counter model | `BT tests/unit/expense/test_voucher_numbers.py` exits 0 | T1 | 3 | TODO |
-| T11 | aicodepath-fastapi-expert | Client rate columns and validation | `BT tests/unit/complaint/test_client_rates.py` exits 0 | T1 | 3 | TODO |
+| T10 | aicodepath-python-expert | Expense number counter model | `BT tests/unit/expense/test_voucher_numbers.py` exits 0 | T1 | 3 | DONE |
+| T11 | aicodepath-fastapi-expert | Client rate columns and validation | `BT tests/unit/complaint/test_client_rates.py` exits 0 | T1 | 3 | DONE |
 | T12 | aicodepath-fastapi-expert | Employee rate columns and validation | `BT tests/unit/hr/test_employee_rates.py` exits 0 | T1 | 2 | DONE |
 | T13 | aicodepath-react-expert | Employee form pay fields by position | `FT tests/components/employees/EmployeeForm.test.tsx` exits 0 | T2, T3, T26 | 5 | TODO |
 | T14 | aicodepath-react-expert | Role filter control | `FT tests/components/employees/EmployeeFilters.test.tsx` exits 0 | T4 | 5 | TODO |
 | T15 | aicodepath-fastapi-expert | Running expense voucher numbers | `BT tests/unit/expense/test_voucher_numbers.py` exits 0 | T10 | 4 | TODO |
-| T16 | aicodepath-database-architect | Migration merging both heads | `alembic heads` prints 1 line; upgrade, downgrade, upgrade exits 0 on the copy; new columns are nullable `numeric(10,2)` | T7 | 3 | TODO |
+| T16 | aicodepath-database-architect | Migration merging both heads | `alembic heads` prints 1 line; upgrade, downgrade, upgrade exits 0 on the copy; new columns are nullable `numeric(10,2)` | T7 | 3 | DONE |
 | T17 | aicodepath-fastapi-expert | Save client rates and tax defaults | `BT tests/unit/complaint/test_client_rates.py` exits 0 | T11 | 4 | TODO |
-| T18 | aicodepath-fastapi-expert | Position pay rule on the server | `BT tests/unit/hr/test_employee_rates.py` exits 0 | T12 | 3 | TODO |
-| T19 | aicodepath-fastapi-expert | Work FE columns and response fields | `BT tests/unit/complaint/test_payment_fe_fees.py` exits 0; `CHECK` exits 0 | T8 | 3 | TODO |
+| T18 | aicodepath-fastapi-expert | Position pay rule on the server | `BT tests/unit/hr/test_employee_rates.py` exits 0 | T12 | 3 | DONE |
+| T19 | aicodepath-fastapi-expert | Work FE columns and response fields | `BT tests/unit/complaint/test_payment_fe_fees.py` exits 0; `CHECK` exits 0 | T8 | 3 | DONE |
 | T20 | aicodepath-react-expert | Field Executive Fees block on the Work form | `FT tests/pages/paymentsPage.test.tsx` exits 0; `CHECK` exits 0 | T3, T26, T28 | 5 | TODO |
 | T21 | aicodepath-react-expert | Rates on the employee profile | `FT tests/components/employees/EmployeeProfile.test.tsx` exits 0 | T3, T26 | 6 | TODO |
 | T22 | aicodepath-react-expert | Employee list applies the role filter | `FT tests/components/employees/EmployeeList.test.tsx` exits 0 | T13, T14, T31 | 6 | TODO |

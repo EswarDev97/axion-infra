@@ -7,6 +7,7 @@ from .expense_category import ExpenseCategory
 from .expense_request import ExpenseRequest
 from .expense_item import ExpenseItem
 from .expense_receipt import ExpenseReceipt
+from .expense_number_counter import ExpenseNumberCounter
 from .payment_record import PaymentRecord
 
 __all__ = [
@@ -14,5 +15,6 @@ __all__ = [
     "ExpenseRequest",
     "ExpenseItem",
     "ExpenseReceipt",
+    "ExpenseNumberCounter",
     "PaymentRecord",
 ]

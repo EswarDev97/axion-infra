@@ -168,7 +168,9 @@ async def create_employee(
             manager_id=body.manager_id,
             employment_type=body.employment_type,
             salary=body.salary,
-            user_id=body.user_id
+            user_id=body.user_id,
+            rate_per_case=body.rate_per_case,
+            conveyance_rate=body.conveyance_rate
         )
 
         # Auto-initialize leave balances for the current year
@@ -324,7 +326,12 @@ async def update_employee(
             manager_id=body.manager_id,
             status=body.status,
             employment_type=body.employment_type,
-            salary=body.salary,
+            # Only the pay fields the request set, so an omitted rate is kept
+            # and an explicit null clears it.
+            pay_fields=body.model_dump(
+                exclude_unset=True,
+                include={"salary", "rate_per_case", "conveyance_rate"}
+            ),
             date_of_exit=body.date_of_exit
         )
 

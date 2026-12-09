@@ -3,6 +3,10 @@ HR Service employee pay rate tests (Rate per Case and Conv Rate).
 
 Field Executives are paid per case plus a conveyance rate. Both live on the
 employee record as nullable NUMERIC(10,2), exposed as ratePerCase / convRate.
+
+The server keeps salary and the rates mutually exclusive by position: a
+Field Executive has rates and no salary, every other position has a salary
+and no rates.
 """
 
 from datetime import date, datetime, timezone
@@ -10,6 +14,7 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+import pytest_asyncio
 from pydantic import ValidationError
 
 # The real auth models must load before the HR models, which would otherwise
@@ -171,3 +176,322 @@ class TestRateColumns:
 
         assert employee.rate_per_case is None
         assert employee.conveyance_rate is None
+
+
+# --- Position pay rule (T18) -------------------------------------------------
+
+FIELD_EXECUTIVE = "Field Executive"
+OFFICE_POSITION = "Accountant"
+
+
+async def _position(db_session, tenant_id, title: str) -> Position:
+    position = Position(tenant_id=tenant_id, title=title, code=f"P-{uuid4().hex[:8]}")
+    db_session.add(position)
+    await db_session.commit()
+    await db_session.refresh(position)
+    return position
+
+
+async def _create(db_session, test_tenant, test_user, position: Position, **pay):
+    from services.hr.services.employee_service import EmployeeService
+
+    return await EmployeeService(db_session).create_employee(
+        tenant_id=test_tenant.id,
+        employee_code=f"E-{uuid4().hex[:8]}",
+        first_name="Pat",
+        last_name="Lee",
+        email=f"pat.{uuid4().hex[:8]}@example.com",
+        position_id=position.id,
+        date_of_joining=date(2026, 1, 1),
+        created_by=test_user.id,
+        **pay,
+    )
+
+
+async def _update(db_session, test_tenant, test_user, employee: Employee, **changes):
+    from services.hr.services.employee_service import EmployeeService
+
+    updated = await EmployeeService(db_session).update_employee(
+        employee_id=employee.id,
+        tenant_id=test_tenant.id,
+        updated_by=test_user.id,
+        **changes,
+    )
+    await db_session.refresh(updated)
+    return updated
+
+
+class TestPayRuleOnCreate:
+    @pytest.mark.asyncio
+    async def test_field_executive_keeps_rates_and_drops_salary(
+        self, db_session, test_tenant, test_user
+    ):
+        position = await _position(db_session, test_tenant.id, FIELD_EXECUTIVE)
+
+        employee = await _create(
+            db_session,
+            test_tenant,
+            test_user,
+            position,
+            salary=Decimal("50000"),
+            rate_per_case=Decimal("300.00"),
+            conveyance_rate=Decimal("5.00"),
+        )
+
+        assert employee.salary is None
+        assert employee.rate_per_case == Decimal("300.00")
+        assert employee.conveyance_rate == Decimal("5.00")
+
+    @pytest.mark.asyncio
+    async def test_other_position_keeps_salary_and_drops_rates(
+        self, db_session, test_tenant, test_user
+    ):
+        position = await _position(db_session, test_tenant.id, OFFICE_POSITION)
+
+        employee = await _create(
+            db_session,
+            test_tenant,
+            test_user,
+            position,
+            salary=Decimal("50000"),
+            rate_per_case=Decimal("300.00"),
+            conveyance_rate=Decimal("5.00"),
+        )
+
+        assert employee.salary == Decimal("50000.00")
+        assert employee.rate_per_case is None
+        assert employee.conveyance_rate is None
+
+
+class TestPayRuleOnUpdate:
+    @pytest.mark.asyncio
+    async def test_moving_to_field_executive_clears_salary(
+        self, db_session, test_tenant, test_user
+    ):
+        office = await _position(db_session, test_tenant.id, OFFICE_POSITION)
+        field = await _position(db_session, test_tenant.id, FIELD_EXECUTIVE)
+        employee = await _create(
+            db_session, test_tenant, test_user, office, salary=Decimal("40000")
+        )
+
+        updated = await _update(
+            db_session,
+            test_tenant,
+            test_user,
+            employee,
+            position_id=field.id,
+            pay_fields={
+                "rate_per_case": Decimal("300"),
+                "conveyance_rate": Decimal("5"),
+            },
+        )
+
+        assert updated.salary is None
+        assert updated.rate_per_case == Decimal("300.00")
+        assert updated.conveyance_rate == Decimal("5.00")
+
+    @pytest.mark.asyncio
+    async def test_moving_away_from_field_executive_clears_rates(
+        self, db_session, test_tenant, test_user
+    ):
+        office = await _position(db_session, test_tenant.id, OFFICE_POSITION)
+        field = await _position(db_session, test_tenant.id, FIELD_EXECUTIVE)
+        employee = await _create(
+            db_session,
+            test_tenant,
+            test_user,
+            field,
+            rate_per_case=Decimal("300"),
+            conveyance_rate=Decimal("5"),
+        )
+
+        updated = await _update(
+            db_session,
+            test_tenant,
+            test_user,
+            employee,
+            position_id=office.id,
+            pay_fields={"salary": Decimal("40000")},
+        )
+
+        assert updated.rate_per_case is None
+        assert updated.conveyance_rate is None
+        assert updated.salary == Decimal("40000.00")
+
+    @pytest.mark.asyncio
+    async def test_other_position_cannot_be_given_rates_on_update(
+        self, db_session, test_tenant, test_user
+    ):
+        office = await _position(db_session, test_tenant.id, OFFICE_POSITION)
+        employee = await _create(
+            db_session, test_tenant, test_user, office, salary=Decimal("40000")
+        )
+
+        updated = await _update(
+            db_session,
+            test_tenant,
+            test_user,
+            employee,
+            pay_fields={"rate_per_case": Decimal("300")},
+        )
+
+        assert updated.rate_per_case is None
+        assert updated.salary == Decimal("40000.00")
+
+    @pytest.mark.asyncio
+    async def test_omitted_rate_on_a_field_executive_is_kept(
+        self, db_session, test_tenant, test_user
+    ):
+        field = await _position(db_session, test_tenant.id, FIELD_EXECUTIVE)
+        employee = await _create(
+            db_session,
+            test_tenant,
+            test_user,
+            field,
+            rate_per_case=Decimal("300"),
+            conveyance_rate=Decimal("5"),
+        )
+
+        updated = await _update(
+            db_session,
+            test_tenant,
+            test_user,
+            employee,
+            pay_fields={"conveyance_rate": Decimal("6")},
+        )
+
+        assert updated.rate_per_case == Decimal("300.00")
+        assert updated.conveyance_rate == Decimal("6.00")
+
+    @pytest.mark.asyncio
+    async def test_explicit_null_clears_a_field_executive_rate(
+        self, db_session, test_tenant, test_user
+    ):
+        field = await _position(db_session, test_tenant.id, FIELD_EXECUTIVE)
+        employee = await _create(
+            db_session,
+            test_tenant,
+            test_user,
+            field,
+            rate_per_case=Decimal("300"),
+            conveyance_rate=Decimal("5"),
+        )
+
+        updated = await _update(
+            db_session,
+            test_tenant,
+            test_user,
+            employee,
+            pay_fields={"rate_per_case": None},
+        )
+
+        assert updated.rate_per_case is None
+        assert updated.conveyance_rate == Decimal("5.00")
+
+    @pytest.mark.asyncio
+    async def test_saving_a_field_executive_who_still_has_a_salary_clears_it(
+        self, db_session, test_tenant, test_user
+    ):
+        field = await _position(db_session, test_tenant.id, FIELD_EXECUTIVE)
+        employee = await _create(db_session, test_tenant, test_user, field)
+        # A salary recorded before the rule existed.
+        employee.salary = Decimal("1000")
+        await db_session.commit()
+
+        updated = await _update(
+            db_session, test_tenant, test_user, employee, pay_fields={}
+        )
+
+        assert updated.salary is None
+
+    @pytest.mark.asyncio
+    async def test_status_change_alone_leaves_pay_untouched(
+        self, db_session, test_tenant, test_user
+    ):
+        field = await _position(db_session, test_tenant.id, FIELD_EXECUTIVE)
+        employee = await _create(db_session, test_tenant, test_user, field)
+        employee.salary = Decimal("1000")
+        await db_session.commit()
+
+        updated = await _update(
+            db_session, test_tenant, test_user, employee, status="INACTIVE"
+        )
+
+        assert updated.status == "INACTIVE"
+        assert updated.salary == Decimal("1000.00")
+
+
+@pytest_asyncio.fixture
+async def hr_client(db_session, test_tenant, test_user):
+    """Employees router with hr:create:all and hr:update:all."""
+    from tests.unit.hr.test_employees_api import _make_employees_client
+
+    async for client in _make_employees_client(
+        db_session, test_tenant, test_user, ["hr:create:all", "hr:update:all"]
+    ):
+        yield client
+
+
+class TestPayRuleThroughTheApi:
+    @pytest.mark.asyncio
+    async def test_post_applies_the_rule_to_a_new_field_executive(
+        self, hr_client, db_session, test_tenant
+    ):
+        position = await _position(db_session, test_tenant.id, FIELD_EXECUTIVE)
+
+        response = await hr_client.post(
+            "/api/v1/hr/employees",
+            json=_create_payload(
+                positionId=str(position.id),
+                salary="50000",
+                ratePerCase="300",
+                convRate="5",
+            ),
+        )
+
+        assert response.status_code == 201, response.text
+        stored = await db_session.get(Employee, response.json()["data"]["id"])
+        await db_session.refresh(stored)
+        assert stored.salary is None
+        assert stored.rate_per_case == Decimal("300.00")
+        assert stored.conveyance_rate == Decimal("5.00")
+
+    @pytest.mark.asyncio
+    async def test_put_distinguishes_an_omitted_rate_from_an_explicit_null(
+        self, hr_client, db_session, test_tenant, test_user
+    ):
+        field = await _position(db_session, test_tenant.id, FIELD_EXECUTIVE)
+        employee = await _create(
+            db_session,
+            test_tenant,
+            test_user,
+            field,
+            rate_per_case=Decimal("300"),
+            conveyance_rate=Decimal("5"),
+        )
+
+        response = await hr_client.put(
+            f"/api/v1/hr/employees/{employee.id}", json={"convRate": None}
+        )
+
+        assert response.status_code == 200, response.text
+        await db_session.refresh(employee)
+        assert employee.rate_per_case == Decimal("300.00")
+        assert employee.conveyance_rate is None
+
+    @pytest.mark.asyncio
+    async def test_put_applies_the_rule_to_an_office_employee(
+        self, hr_client, db_session, test_tenant, test_user
+    ):
+        office = await _position(db_session, test_tenant.id, OFFICE_POSITION)
+        employee = await _create(db_session, test_tenant, test_user, office)
+
+        response = await hr_client.put(
+            f"/api/v1/hr/employees/{employee.id}",
+            json={"salary": "40000", "ratePerCase": "300"},
+        )
+
+        assert response.status_code == 200, response.text
+        await db_session.refresh(employee)
+        assert employee.salary == Decimal("40000.00")
+        assert employee.rate_per_case is None
