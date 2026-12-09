@@ -17,6 +17,7 @@ import {
   type ClientCreateRequest,
   type ClientUpdateRequest,
 } from '@/services/complaint/clientService';
+import { validateRate } from '@/utils/rate';
 
 const TAX_TYPES = [
   { value: 'NONE', label: 'No Tax' },
@@ -29,6 +30,13 @@ const CLIENT_TYPES = [
   { value: 'FINANCER', label: 'Financer' },
 ];
 
+const COMMERCIAL_FIELDS = [
+  { field: 'twoWheelerRate', label: '2 Wh Rate' },
+  { field: 'fourWheelerRate', label: '4 Wh Rate' },
+  { field: 'commercialRate', label: 'Comm Rate' },
+  { field: 'convRate', label: 'Conv Rate' },
+] as const;
+
 const emptyForm = {
   name: '',
   code: '',
@@ -40,6 +48,10 @@ const emptyForm = {
   isActive: true,
   defaultTaxType: 'NONE',
   defaultTaxRate: '0',
+  twoWheelerRate: '',
+  fourWheelerRate: '',
+  commercialRate: '',
+  convRate: '',
 };
 
 export function ClientsPageClient() {
@@ -97,6 +109,10 @@ export function ClientsPageClient() {
       isActive: client.isActive,
       defaultTaxType: client.defaultTaxType || 'NONE',
       defaultTaxRate: String(client.defaultTaxRate ?? 0),
+      twoWheelerRate: client.twoWheelerRate ?? '',
+      fourWheelerRate: client.fourWheelerRate ?? '',
+      commercialRate: client.commercialRate ?? '',
+      convRate: client.convRate ?? '',
     });
     setFormError(null);
     setShowForm(true);
@@ -112,8 +128,19 @@ export function ClientsPageClient() {
       setFormError('Name and Code are required');
       return;
     }
+    if (COMMERCIAL_FIELDS.some(({ field, label }) => validateRate(label, formData[field]))) {
+      setFormError('Please correct the rates before saving');
+      return;
+    }
     setSaving(true);
     setFormError(null);
+    // A blank rate is "not set": sent as null so it clears any saved value.
+    const rates = {
+      twoWheelerRate: formData.twoWheelerRate || null,
+      fourWheelerRate: formData.fourWheelerRate || null,
+      commercialRate: formData.commercialRate || null,
+      convRate: formData.convRate || null,
+    };
     try {
       if (editing) {
         const updateData: ClientUpdateRequest = {
@@ -127,6 +154,7 @@ export function ClientsPageClient() {
           isActive: formData.isActive,
           defaultTaxType: formData.defaultTaxType || 'NONE',
           defaultTaxRate: parseFloat(formData.defaultTaxRate) || 0,
+          ...rates,
         };
         await clientService.update(editing.id, updateData);
       } else {
@@ -141,6 +169,7 @@ export function ClientsPageClient() {
           isActive: formData.isActive,
           defaultTaxType: formData.defaultTaxType || 'NONE',
           defaultTaxRate: parseFloat(formData.defaultTaxRate) || 0,
+          ...rates,
         };
         await clientService.create(createData);
       }
@@ -382,6 +411,29 @@ export function ClientsPageClient() {
               </FormField>
             )}
           </div>
+
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold text-gray-900">Commercials</h3>
+            <div className="grid grid-cols-2 gap-4">
+              {COMMERCIAL_FIELDS.map(({ field, label }) => {
+                const message = validateRate(label, formData[field]);
+                return (
+                  <FormField key={field} label={label} htmlFor={field} error={message ?? false}>
+                    <Input
+                      id={field}
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={formData[field]}
+                      onChange={(e) => handleChange(field, e.target.value)}
+                      error={!!message}
+                      placeholder="0.00"
+                    />
+                  </FormField>
+                );
+              })}
+            </div>
+          </section>
 
           <ModalFooter>
             <Button type="button" variant="outline" onClick={() => setShowForm(false)}>

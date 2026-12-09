@@ -129,7 +129,11 @@ export interface EmployeeCreateRequest {
   managerId?: string;
   dateOfJoining: string;
   employmentType?: string;
-  salary?: number;
+  salary?: number | null;
+  // Field Executive pay as decimal strings; the server keeps only the fields
+  // that apply to the chosen position.
+  ratePerCase?: string | null;
+  convRate?: string | null;
   userId?: string;
   leaveBalances?: LeaveBalanceInput[];
 }
@@ -147,6 +151,8 @@ export interface EmployeeUpdateRequest {
   status?: string;
   employmentType?: string;
   salary?: number | null;
+  ratePerCase?: string | null;
+  convRate?: string | null;
   dateOfExit?: string | null;
 }
 

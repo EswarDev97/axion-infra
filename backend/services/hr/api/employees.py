@@ -96,6 +96,7 @@ async def list_employees(
     status: str | None = Query(None),
     employment_type: str | None = Query(None, alias="employmentType"),
     search: str | None = Query(None),
+    role: str | None = Query(None),
     x_request_id: Annotated[str | None, Header()] = None
 ):
     """List all employees."""
@@ -107,7 +108,8 @@ async def list_employees(
         managerId=manager_id,
         status=status,
         employmentType=employment_type,
-        search=search
+        search=search,
+        role=role
     )
 
     async with db_manager.session(tenant_id=user.tenant_id) as db:

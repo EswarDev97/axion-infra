@@ -195,3 +195,44 @@ class TestRoleFilter:
             1,
         )
         assert await _list(db_session, staff, role="MANAGER", search="Bala") == ([], 0)
+
+
+@pytest.fixture
+async def hr_client(db_session: AsyncSession, test_tenant: object, test_user: object):
+    """Employees router with read access, as the list screen calls it."""
+    from tests.unit.hr.test_employees_api import _make_employees_client
+
+    async for client in _make_employees_client(
+        db_session, test_tenant, test_user, ["hr:read:all"]
+    ):
+        yield client
+
+
+class TestRoleQueryParameter:
+    async def test_the_list_endpoint_keeps_only_the_employees_holding_the_role(
+        self, hr_client, staff: Staff
+    ):
+        response = await hr_client.get("/api/v1/hr/employees?role=MANAGER")
+
+        assert response.status_code == 200, response.text
+        data = response.json()["data"]
+        assert [item["firstName"] for item in data["items"]] == ["Chitra"]
+        assert data["items"][0]["role"] == "MANAGER"
+        assert data["pagination"]["totalItems"] == 1
+
+    async def test_without_the_parameter_the_endpoint_lists_everyone(
+        self, hr_client, staff: Staff
+    ):
+        response = await hr_client.get("/api/v1/hr/employees")
+
+        assert response.status_code == 200, response.text
+        names = sorted(item["firstName"] for item in response.json()["data"]["items"])
+        assert names == ["Asha", "Bala", "Chitra"]
+
+    async def test_an_unknown_role_code_lists_nobody(self, hr_client, staff: Staff):
+        response = await hr_client.get("/api/v1/hr/employees?role=NO_SUCH_ROLE")
+
+        assert response.status_code == 200, response.text
+        data = response.json()["data"]
+        assert data["items"] == []
+        assert data["pagination"]["totalItems"] == 0

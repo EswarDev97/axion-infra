@@ -12,6 +12,8 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { departmentService, type Department } from '@/services/hr';
+import { roleService, type Role } from '@/services/roles';
+import { formatRoleLabel } from './roleLabels';
 
 const employmentStatuses = [
   { value: '', label: 'All Statuses' },
@@ -40,7 +42,10 @@ export function EmployeeFilters() {
   const [department, setDepartment] = useState(searchParams.get('department') || '');
   const [status, setStatus] = useState(searchParams.get('status') || '');
   const [type, setType] = useState(searchParams.get('type') || '');
+  const [role, setRole] = useState(searchParams.get('role') || '');
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [rolesError, setRolesError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchDepartments = async () => {
@@ -54,10 +59,24 @@ export function EmployeeFilters() {
     fetchDepartments();
   }, []);
 
+  useEffect(() => {
+    const fetchRoles = async () => {
+      try {
+        const response = await roleService.list({ pageSize: 100 });
+        setRoles(response.items);
+      } catch (error) {
+        console.error('Failed to fetch roles:', error);
+        setRolesError('Could not load roles');
+      }
+    };
+    fetchRoles();
+  }, []);
+
   const applyFilters = () => {
     const params = new URLSearchParams();
     if (search) params.set('search', search);
     if (department) params.set('department', department);
+    if (role) params.set('role', role);
     if (status) params.set('status', status);
     if (type) params.set('type', type);
     params.set('page', '1');
@@ -67,16 +86,17 @@ export function EmployeeFilters() {
   const clearFilters = () => {
     setSearch('');
     setDepartment('');
+    setRole('');
     setStatus('');
     setType('');
     router.push('/dashboard/employees');
   };
 
-  const hasFilters = search || department || status || type;
+  const hasFilters = search || department || role || status || type;
 
   return (
     <div className="bg-white p-4 rounded-lg border space-y-4">
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
         <div className="lg:col-span-2">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -101,6 +121,22 @@ export function EmployeeFilters() {
             </option>
           ))}
         </Select>
+
+        <div className="space-y-1">
+          <Select
+            aria-label="Filter by role"
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+          >
+            <option value="">All Roles</option>
+            {roles.map((r) => (
+              <option key={r.id} value={r.code}>
+                {formatRoleLabel(r.code)}
+              </option>
+            ))}
+          </Select>
+          {rolesError && <p className="text-sm text-red-600">{rolesError}</p>}
+        </div>
 
         <Select value={status} onChange={(e) => setStatus(e.target.value)}>
           {employmentStatuses.map((option) => (

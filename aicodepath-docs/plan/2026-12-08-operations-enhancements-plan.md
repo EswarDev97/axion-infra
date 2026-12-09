@@ -656,7 +656,7 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 - [x] Commit: Batch 1 — T1, T3, T4 (`6448276`)
 - [x] Commit: Batch 2 — T6, T7, T8, T9, T12 (`7b234f3`)
 - [x] Commit: Batch 3 — T10, T11, T16, T18, T19 (`0d2d493`)
-- [ ] Commit: Batch 4 — T15, T17, T26, T27, T28
+- [x] Commit: Batch 4 — T15, T17, T26, T27, T28 (`3a864bb`)
 - [ ] Commit: Batch 5 — T13, T14, T20, T24, T31
 - [ ] Commit: Batch 6 — T21, T22, T23, T25, T32
 - [ ] Commit: Batch 7 — T5, T29, T30

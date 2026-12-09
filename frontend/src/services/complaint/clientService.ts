@@ -21,6 +21,11 @@ export interface Client {
   isActive: boolean;
   defaultTaxType?: string | null;
   defaultTaxRate?: number | null;
+  // Commercials: decimal strings from the API, null when not set.
+  twoWheelerRate?: string | null;
+  fourWheelerRate?: string | null;
+  commercialRate?: string | null;
+  convRate?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -36,6 +41,10 @@ export interface ClientCreateRequest {
   isActive?: boolean;
   defaultTaxType?: string;
   defaultTaxRate?: number;
+  twoWheelerRate?: string | null;
+  fourWheelerRate?: string | null;
+  commercialRate?: string | null;
+  convRate?: string | null;
 }
 
 export interface ClientUpdateRequest {
@@ -49,6 +58,10 @@ export interface ClientUpdateRequest {
   isActive?: boolean;
   defaultTaxType?: string | null;
   defaultTaxRate?: number | null;
+  twoWheelerRate?: string | null;
+  fourWheelerRate?: string | null;
+  commercialRate?: string | null;
+  convRate?: string | null;
 }
 
 export interface ClientListResponse {

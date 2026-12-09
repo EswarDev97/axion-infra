@@ -24,6 +24,7 @@ import { employeeService } from '@/services/hr/hrService';
 import type { Employee } from '@/services/hr/types';
 import { useAuthStore } from '@/stores/authStore';
 import { useDebounce } from '@/hooks';
+import { computeFeFees } from './feFees';
 
 const PAGE_SIZE = 20;
 
@@ -62,6 +63,9 @@ const PAYMENT_MODES = [
   { value: 'TRANSFER', label: 'Transfer' },
 ];
 
+// Conv KMs: up to 5 whole digits and 2 decimals, nothing else.
+const CONV_KMS_PATTERN = /^(\d{1,5}(\.\d{0,2})?)?$/;
+
 const emptyForm = {
   caseReference: '',
   caseType: '',
@@ -76,6 +80,7 @@ const emptyForm = {
   utrNumber: '',
   transactionDatetime: '',
   amount: '',
+  convKms: '',
 };
 
 type FormState = typeof emptyForm;
@@ -465,6 +470,7 @@ export function PaymentsPageClient() {
       utrNumber: payment.utrNumber || '',
       transactionDatetime: payment.transactionDatetime || '',
       amount: payment.amount != null ? String(payment.amount) : '',
+      convKms: payment.convKms ?? '',
     });
     setFormError(null);
     setDuplicateVehicleWarning(false);
@@ -504,6 +510,19 @@ export function PaymentsPageClient() {
   // Customer Billing (Cash or Transfer), optional for Company Billing.
   const showAmount = isCompanyBilling || isCash || isTransfer;
 
+  // FE Fees and FE Conv Rate are not editable: the server copies them from the
+  // executive's employee record. A saved record keeps its stored values while
+  // its executive is unchanged, so a later rate change does not rewrite it; a
+  // blank stored value, or a different executive, shows the executive's
+  // current rates. Mirrors the server rules for what gets saved.
+  const feExecutive = employees.find((e) => e.id === formData.executiveEmployeeId);
+  const storedFees =
+    editing && editing.executiveEmployeeId === formData.executiveEmployeeId ? editing : null;
+  const feFee = storedFees?.feFee ?? feExecutive?.ratePerCase ?? null;
+  const feConvRate = storedFees?.feConvRate ?? feExecutive?.convRate ?? null;
+  const feAmounts = computeFeFees({ feFee, feConvRate, convKms: formData.convKms || null });
+  const feRatesMissing = !!feExecutive && (feFee === null || feConvRate === null);
+
   const isFormValid = () => {
     if (!formData.caseReference.trim() || !formData.caseType || !formData.vehicleType || !formData.clientId || !formData.vehicleRegistrationNumber.trim()) {
       return false;
@@ -534,6 +553,9 @@ export function PaymentsPageClient() {
       utrNumber: undefined,
       transactionDatetime: undefined,
       amount: undefined,
+      // A trailing "." is dropped; blank is null. feFee and feConvRate are
+      // never sent: the server sets them from the executive.
+      convKms: formData.convKms.replace(/\.$/, '') || null,
     };
 
     if (formData.billingStatus === 'COMPANY_BILLING') {
@@ -1043,6 +1065,38 @@ export function PaymentsPageClient() {
               </Select>
             </FormField>
           </div>
+
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium text-gray-700">Field Executive Fees</legend>
+            {feRatesMissing && (
+              <p className="text-sm text-amber-600">Rates not set for this executive</p>
+            )}
+            <div className="grid grid-cols-2 gap-4">
+              <FormField label="FE Fees" htmlFor="feFee">
+                <Input id="feFee" value={feFee ?? ''} disabled readOnly />
+              </FormField>
+              <FormField label="FE Conv Rate" htmlFor="feConvRate">
+                <Input id="feConvRate" value={feConvRate ?? ''} disabled readOnly />
+              </FormField>
+              <FormField label="Conv KMs" htmlFor="convKms">
+                <Input
+                  id="convKms"
+                  inputMode="decimal"
+                  value={formData.convKms}
+                  onChange={(e) => {
+                    if (CONV_KMS_PATTERN.test(e.target.value)) handleChange('convKms', e.target.value);
+                  }}
+                  placeholder="e.g. 20"
+                />
+              </FormField>
+              <FormField label="FE Conv" htmlFor="feConv">
+                <Input id="feConv" value={feAmounts.feConv ?? ''} disabled readOnly />
+              </FormField>
+              <FormField label="Total FE Fees" htmlFor="totalFeFees">
+                <Input id="totalFeFees" value={feAmounts.totalFeFees ?? ''} disabled readOnly />
+              </FormField>
+            </div>
+          </fieldset>
 
           <div className="grid grid-cols-2 gap-4">
             <FormField label="Case Status" htmlFor="caseStatus" required>
