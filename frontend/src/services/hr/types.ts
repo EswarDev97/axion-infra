@@ -103,6 +103,9 @@ export interface Employee {
   status: string;
   employmentType: string;
   salary?: number | null;
+  // Field Executive pay, decimal strings from the API (set for that position only)
+  ratePerCase?: string | null;
+  convRate?: string | null;
   role?: string | null;
   createdAt: string;
   updatedAt: string;

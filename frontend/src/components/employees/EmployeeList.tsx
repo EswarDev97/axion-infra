@@ -16,6 +16,7 @@ import { Alert } from '@/components/feedback/Alert';
 import { Modal, ModalFooter } from '@/components/feedback/Modal';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { FormField } from '@/components/form/FormField';
+import { formatRoleLabel } from '@/components/employees/roleLabels';
 import { employeeService, type Employee, type EmployeeFilters } from '@/services/hr';
 import { useAuthStore } from '@/stores/authStore';
 import type { PaginationMeta } from '@/services/api/types';
@@ -39,17 +40,6 @@ const statusColors: Record<string, 'neutral' | 'success' | 'warning' | 'error' |
   RETIRED: 'neutral',
   INACTIVE: 'error',
 };
-
-// Display-only override for the role code shown in the Role column —
-// the underlying code (e.g. 'MANAGER') still drives permission checks
-// everywhere else; this only changes what the badge text reads.
-const roleDisplayLabels: Record<string, string> = {
-  MANAGER: 'Wings Manager',
-};
-
-function formatRoleLabel(code: string): string {
-  return roleDisplayLabels[code] ?? code.replace(/_/g, ' ');
-}
 
 export function EmployeeList({ searchParams }: EmployeeListProps) {
   const router = useRouter();

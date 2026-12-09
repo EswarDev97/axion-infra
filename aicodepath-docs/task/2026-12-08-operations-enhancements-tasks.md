@@ -7,10 +7,10 @@ Plan: `aicodepath-docs/plan/2026-12-08-operations-enhancements-plan.md`
 
 | Task | Agent | Content | DoD | Depends | Batch | Status |
 |------|-------|---------|-----|---------|-------|--------|
-| T1 | aicodepath-test-engineer | [SPIKE] Backend test environment and baseline | `RESET` exits 0; `BT tests/unit/complaint tests/unit/hr tests/unit/expense` ends in a summary with no collection errors; baseline file exists; ADR says `proceed` | — | 1 | TODO |
-| T2 | aicodepath-react-expert | Commit the Super Admin dropdown fix with a test | `FT tests/components/employees/EmployeeForm.test.tsx` exits 0; its commit lists exactly 2 files | — | 1 | TODO |
-| T3 | aicodepath-typescript-expert | FE fee preview calculation and employee rate types | `FT tests/utils/feFees.test.ts` exits 0; `tsc --noEmit` reports nothing for that file | — | 1 | TODO |
-| T4 | aicodepath-react-expert | Shared role label helper | `FT tests/utils/roleLabels.test.ts` exits 0 | — | 1 | TODO |
+| T1 | aicodepath-test-engineer | [SPIKE] Backend test environment and baseline | `RESET` exits 0; `BT tests/unit/complaint tests/unit/hr tests/unit/expense` ends in a summary with no collection errors; baseline file exists; ADR says `proceed` | — | 1 | DONE |
+| T2 | aicodepath-react-expert | Commit the Super Admin dropdown fix with a test | `FT tests/components/employees/EmployeeForm.test.tsx` exits 0; its commit lists exactly 2 files | — | 1 | DONE |
+| T3 | aicodepath-typescript-expert | FE fee preview calculation and employee rate types | `FT tests/utils/feFees.test.ts` exits 0; `tsc --noEmit` reports nothing for that file | — | 1 | DONE |
+| T4 | aicodepath-react-expert | Shared role label helper | `FT tests/utils/roleLabels.test.ts` exits 0 | — | 1 | DONE |
 | T5 | aicodepath-frontend-architect | Invoice list columns | `FT tests/pages/invoicesPage.test.tsx` exits 0 | T25 | 7 | TODO |
 | T6 | aicodepath-test-engineer | Baseline comparison script | `bash aicodepath-docs/baseline/check-baseline.test.sh` exits 0; `CHECK` exits 0 | T1 | 2 | TODO |
 | T7 | aicodepath-database-architect | [SPIKE] Rehearsal copy and merge downgrade probe | `alembic current` on the copy lists both revisions as head; ADR records the probe result | T1 | 2 | TODO |

@@ -14,7 +14,7 @@
 Run from the repository root. `BT`, `FT`, `RESET` and `CHECK` below stand for:
 
 ```bash
-BT:    cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov
+BT:    cd backend && PYTHONPYCACHEPREFIX="$PWD/.venv/pycache" TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov -p no:cacheprovider --timeout=120
 FT:    cd frontend && npx vitest run
 RESET: bash aicodepath-docs/baseline/test-db.sh reset
 CHECK: bash aicodepath-docs/baseline/check-baseline.sh
@@ -26,6 +26,7 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 - Alembic also defaults to port 5432. Never run it without `DATABASE_URL` (`alembic heads` is the exception: it does not connect).
 - The fixtures create missing tables but never alter existing ones. Run `RESET` after any model change.
 - Backend tests share one database. Run them one at a time.
+- `backend/tests` holds root-owned `__pycache__` files from a container, with paths under `/app`. Without `PYTHONPYCACHEPREFIX` every test fails with `OSError: could not get source code`. Do not delete them (they are root-owned); keep the variable in `BT`. See ADR-001.
 - Pydantic sends decimals as strings, so new money and distance fields are `string | null` in TypeScript. `tsconfig.json` sets no `target`, so use `BigInt()`, not `1n` literals. No `any`.
 - Change only the files a task lists.
 
@@ -244,9 +245,9 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 **Files**: new `aicodepath-docs/baseline/check-baseline.sh`, new `aicodepath-docs/baseline/check-baseline.test.sh`
 
 **Steps**:
-1. Write the failing test script. It asserts: with the real baselines the check exits 0; with `BASELINE_DIR` pointing at a copy that has one type-error line removed, it exits 1 and prints that line; with `BACKEND_DIR` pointing at an empty folder, it exits 2.
+1. Write the failing test script. It asserts: with the real baselines the check exits 0; with `BASELINE_DIR` pointing at a copy that has one type-error line removed, it exits 1 and prints that line; with a copy whose `AttendanceCorrectionModal.tsx` line lists the same union members in another order, it still exits 0; with `BACKEND_DIR` pointing at an empty folder, it exits 2.
 2. Run `bash aicodepath-docs/baseline/check-baseline.test.sh`; it fails because the check script does not exist.
-3. Implement with `set -euo pipefail`: run vitest, `tsc --noEmit` and, after resetting the test database (a stale schema gives false failures), pytest on port 5435 on exactly `tests/unit/complaint tests/unit/hr tests/unit/expense`, plus `tests/unit/billing` and `tests/unit/test_alembic_heads.py` when they exist. `tsc` and vitest run in `frontend`. `BASELINE_DIR` (default: the script's folder) and `BACKEND_DIR` (default `backend`) can be overridden for the test. Normalize like the baseline files (type errors: strip `(line,col)`; test failures: ID only), `LC_ALL=C sort` both sides without `-u` (so a second identical error is still reported), and print any line not in the baseline (exit 1). A runner that produces no summary line is exit 2, never a pass.
+3. Implement with `set -euo pipefail`: run vitest, `tsc --noEmit` and, after resetting the test database (a stale schema gives false failures), pytest on port 5435 on exactly `tests/unit/complaint tests/unit/hr tests/unit/expense`, plus `tests/unit/billing` and `tests/unit/test_alembic_heads.py` when they exist. `tsc` and vitest run in `frontend`. `BASELINE_DIR` (default: the script's folder) and `BACKEND_DIR` (default `backend`) can be overridden for the test. Normalize like the baseline files (type errors: strip `(line,col)` and, on both sides, sort the members of each quoted union such as `"A" | "B"`, because TypeScript prints union members in an order that changes when files are added, as it did for `AttendanceCorrectionModal.tsx` in Batch 1; test failures: ID only), `LC_ALL=C sort` both sides without `-u` (so a second identical error is still reported), and print any line not in the baseline (exit 1). A runner that produces no summary line is exit 2, never a pass.
 4. Run `bash aicodepath-docs/baseline/check-baseline.test.sh`; it passes.
 5. Run `/aicodepath-verify` for Batch 2 and `CHECK`.
 6. Mark T6 `DONE`.
@@ -651,7 +652,7 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 - [x] Branch `feature/operations-enhancements` created from `main` (`6ebcb3b`). No separate worktree.
 - [x] Commit: documents and frontend baseline (`97a34b0`)
 - [x] Commit: plan and task files (`488117f`)
-- [ ] Commit: T2 — Super Admin dropdown fix
+- [x] Commit: T2 — Super Admin dropdown fix (`0591295`)
 - [ ] Commit: Batch 1 — T1, T3, T4
 - [ ] Commit: Batch 2 — T6, T7, T8, T9, T12
 - [ ] Commit: Batch 3 — T10, T11, T16, T18, T19
