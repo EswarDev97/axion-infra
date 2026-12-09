@@ -13,6 +13,10 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from shared.schemas import PaginatedData
 
 
+# Matches the NUMERIC(10, 2) columns: at most 8 whole digits and 2 decimals.
+_RATE_MAX = Decimal("99999999.99")
+
+
 class LeaveBalanceInput(BaseModel):
     """Leave balance input for employee creation/update."""
     leave_type_code: str = Field(alias="leaveTypeCode")
@@ -36,6 +40,12 @@ class EmployeeCreateRequest(BaseModel):
     date_of_joining: date = Field(alias="dateOfJoining")
     employment_type: str = Field(default="FULL_TIME", alias="employmentType")
     salary: Optional[Decimal] = Field(None, ge=0)
+    rate_per_case: Optional[Decimal] = Field(
+        None, ge=0, le=_RATE_MAX, decimal_places=2, alias="ratePerCase"
+    )
+    conveyance_rate: Optional[Decimal] = Field(
+        None, ge=0, le=_RATE_MAX, decimal_places=2, alias="convRate"
+    )
     user_id: Optional[UUID] = Field(None, alias="userId")
     leave_balances: Optional[List[LeaveBalanceInput]] = Field(None, alias="leaveBalances")
 
@@ -55,6 +65,12 @@ class EmployeeUpdateRequest(BaseModel):
     status: Optional[str] = None
     employment_type: Optional[str] = Field(None, alias="employmentType")
     salary: Optional[Decimal] = Field(None, ge=0)
+    rate_per_case: Optional[Decimal] = Field(
+        None, ge=0, le=_RATE_MAX, decimal_places=2, alias="ratePerCase"
+    )
+    conveyance_rate: Optional[Decimal] = Field(
+        None, ge=0, le=_RATE_MAX, decimal_places=2, alias="convRate"
+    )
     date_of_exit: Optional[date] = Field(None, alias="dateOfExit")
     leave_balances: Optional[List[LeaveBalanceInput]] = Field(None, alias="leaveBalances")
 
@@ -107,6 +123,8 @@ class EmployeeResponse(BaseModel):
     status: str
     employment_type: str = Field(alias="employmentType")
     salary: Optional[Decimal] = None
+    rate_per_case: Optional[Decimal] = Field(None, alias="ratePerCase")
+    conveyance_rate: Optional[Decimal] = Field(None, alias="convRate")
     role: Optional[str] = None
     user_id: Optional[UUID] = Field(None, alias="userId")
     tenant_id: UUID = Field(alias="tenantId")

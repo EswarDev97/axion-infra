@@ -33,3 +33,29 @@
 | `assert True is False` (not investigated) | 1 |
 
 `tests/unit/complaint/test_payments_api.py` has 8 of these. The plan adds tests in new files only, so none of them is edited.
+
+## ADR-002: Rehearsal copy and merge-migration probe (T7, 2026-12-09)
+
+**Decision**: `proceed`. One additive migration with `down_revision = ('20260519_000000', '20260825_000000')` merges the two heads. Its downgrade is `alembic downgrade 20260825_000000`.
+
+**Rehearsal copy**
+
+- Source: a schema-only `pg_dump` (`--schema-only --no-owner --no-privileges`) of the server database, taken with the owner's approval in a read-only session. It has 71 tables and no `COPY` or `INSERT` statements. The file is kept outside the repository and is never committed.
+- Restored into `mindflow_migration` inside the throwaway test container (`psql` 15.18 accepts the dump). The dump holds an empty `alembic_version`, so the two version rows `20260519_000000` and `20260825_000000` were inserted by hand, as on the server.
+- `alembic current` on the copy lists both revisions, each marked `(head)`.
+
+**Probe** (a throwaway `alembic merge -m probe 20260519_000000 20260825_000000`, deleted afterwards)
+
+| Command | Result |
+|---------|--------|
+| `alembic heads` | one head, the merge revision |
+| `alembic upgrade head` | `Running upgrade 20260519_000000, 20260825_000000 -> <merge>`; `current` shows `(head) (mergepoint)`, one version row |
+| `alembic downgrade 20260825_000000` | `Running downgrade <merge> -> 20260519_000000, 20260825_000000`; both version rows are back |
+| `alembic upgrade head` | works again |
+
+The generated merge file has empty `upgrade()` and `downgrade()`. The real migration (T16) changes columns, so T16 repeats upgrade, downgrade, upgrade on a fresh copy.
+
+**Operating notes**
+
+- `env.py` reads `DATABASE_URL` and falls back to another project's database on port 5432. Always set it, for example `postgresql://mindflow_test:mindflow_test@localhost:5435/mindflow_migration`.
+- A fresh copy is rebuilt by: drop and create `mindflow_migration`, restore the dump, insert the two version rows. The copy lives in the in-memory test container, so it is lost when that container is removed.

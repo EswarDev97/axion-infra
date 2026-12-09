@@ -241,6 +241,7 @@ class PaymentService:
             query = query.where(
                 Payment.case_reference.ilike(term)
                 | Payment.vehicle_registration_number.ilike(term)
+                | Payment.utr_number.ilike(term)
             )
 
         count_query = select(func.count()).select_from(query.subquery())

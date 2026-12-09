@@ -12,13 +12,13 @@ Plan: `aicodepath-docs/plan/2026-12-08-operations-enhancements-plan.md`
 | T3 | aicodepath-typescript-expert | FE fee preview calculation and employee rate types | `FT tests/utils/feFees.test.ts` exits 0; `tsc --noEmit` reports nothing for that file | — | 1 | DONE |
 | T4 | aicodepath-react-expert | Shared role label helper | `FT tests/utils/roleLabels.test.ts` exits 0 | — | 1 | DONE |
 | T5 | aicodepath-frontend-architect | Invoice list columns | `FT tests/pages/invoicesPage.test.tsx` exits 0 | T25 | 7 | TODO |
-| T6 | aicodepath-test-engineer | Baseline comparison script | `bash aicodepath-docs/baseline/check-baseline.test.sh` exits 0; `CHECK` exits 0 | T1 | 2 | TODO |
-| T7 | aicodepath-database-architect | [SPIKE] Rehearsal copy and merge downgrade probe | `alembic current` on the copy lists both revisions as head; ADR records the probe result | T1 | 2 | TODO |
-| T8 | aicodepath-python-expert | FE amount calculation | `BT tests/unit/complaint/test_payment_fe_fees.py` exits 0 | T1 | 2 | TODO |
-| T9 | aicodepath-fastapi-expert | Work search by UTR number | `BT tests/unit/complaint/test_payment_utr_search.py` exits 0 | T1 | 2 | TODO |
+| T6 | aicodepath-test-engineer | Baseline comparison script | `bash aicodepath-docs/baseline/check-baseline.test.sh` exits 0; `CHECK` exits 0 | T1 | 2 | DONE |
+| T7 | aicodepath-database-architect | [SPIKE] Rehearsal copy and merge downgrade probe | `alembic current` on the copy lists both revisions as head; ADR records the probe result | T1 | 2 | DONE |
+| T8 | aicodepath-python-expert | FE amount calculation | `BT tests/unit/complaint/test_payment_fe_fees.py` exits 0 | T1 | 2 | DONE |
+| T9 | aicodepath-fastapi-expert | Work search by UTR number | `BT tests/unit/complaint/test_payment_utr_search.py` exits 0 | T1 | 2 | DONE |
 | T10 | aicodepath-python-expert | Expense number counter model | `BT tests/unit/expense/test_voucher_numbers.py` exits 0 | T1 | 3 | TODO |
 | T11 | aicodepath-fastapi-expert | Client rate columns and validation | `BT tests/unit/complaint/test_client_rates.py` exits 0 | T1 | 3 | TODO |
-| T12 | aicodepath-fastapi-expert | Employee rate columns and validation | `BT tests/unit/hr/test_employee_rates.py` exits 0 | T1 | 2 | TODO |
+| T12 | aicodepath-fastapi-expert | Employee rate columns and validation | `BT tests/unit/hr/test_employee_rates.py` exits 0 | T1 | 2 | DONE |
 | T13 | aicodepath-react-expert | Employee form pay fields by position | `FT tests/components/employees/EmployeeForm.test.tsx` exits 0 | T2, T3, T26 | 5 | TODO |
 | T14 | aicodepath-react-expert | Role filter control | `FT tests/components/employees/EmployeeFilters.test.tsx` exits 0 | T4 | 5 | TODO |
 | T15 | aicodepath-fastapi-expert | Running expense voucher numbers | `BT tests/unit/expense/test_voucher_numbers.py` exits 0 | T10 | 4 | TODO |

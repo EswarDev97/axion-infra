@@ -653,7 +653,7 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 - [x] Commit: documents and frontend baseline (`97a34b0`)
 - [x] Commit: plan and task files (`488117f`)
 - [x] Commit: T2 — Super Admin dropdown fix (`0591295`)
-- [ ] Commit: Batch 1 — T1, T3, T4
+- [x] Commit: Batch 1 — T1, T3, T4 (`6448276`)
 - [ ] Commit: Batch 2 — T6, T7, T8, T9, T12
 - [ ] Commit: Batch 3 — T10, T11, T16, T18, T19
 - [ ] Commit: Batch 4 — T15, T17, T26, T27, T28

@@ -127,6 +127,17 @@ class Employee(Base):
         nullable=True
     )
 
+    # Field Executive pay: a fee per case and a conveyance rate. Set only for
+    # that position (salary is the field for every other position).
+    rate_per_case: Mapped[Optional[Decimal]] = mapped_column(
+        Numeric(10, 2),
+        nullable=True
+    )
+    conveyance_rate: Mapped[Optional[Decimal]] = mapped_column(
+        Numeric(10, 2),
+        nullable=True
+    )
+
     # Audit columns
     created_at: Mapped[datetime] = mapped_column(
         nullable=False,
