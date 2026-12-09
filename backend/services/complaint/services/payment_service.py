@@ -47,7 +47,20 @@ _employees_table = table(
     column("is_deleted", Boolean),
     column("rate_per_case", Numeric(10, 2)),
     column("conveyance_rate", Numeric(10, 2)),
+    column("user_id", PGUUID(as_uuid=True)),
+    column("position_id", PGUUID(as_uuid=True)),
 )
+_positions_table = table(
+    "positions",
+    column("id", PGUUID(as_uuid=True)),
+    column("tenant_id", PGUUID(as_uuid=True)),
+    column("title", String),
+)
+
+# Position title that marks an employee as a Field Executive. The hr service
+# owns the same literal (FIELD_EXECUTIVE_POSITION_TITLE there); the services
+# deploy separately, so it is repeated here rather than imported.
+FIELD_EXECUTIVE_POSITION_TITLE = "Field Executive"
 
 
 class _ExecutiveRates(NamedTuple):
@@ -95,6 +108,31 @@ class PaymentService:
         if row is None:
             return None
         return _ExecutiveRates(row.rate_per_case, row.conveyance_rate)
+
+    async def is_field_executive_user(self, user_id: UUID, tenant_id: UUID) -> bool:
+        """Whether this login belongs to a Field Executive: a live employee
+        record of the tenant, linked to the user, whose position title is
+        "Field Executive". A user with no such record is not one."""
+        row = (
+            await self.db.execute(
+                select(_employees_table.c.id)
+                .select_from(
+                    _employees_table.join(
+                        _positions_table,
+                        _positions_table.c.id == _employees_table.c.position_id,
+                    )
+                )
+                .where(
+                    _employees_table.c.user_id == user_id,
+                    _employees_table.c.tenant_id == tenant_id,
+                    _employees_table.c.is_deleted.is_(False),
+                    _positions_table.c.tenant_id == tenant_id,
+                    _positions_table.c.title == FIELD_EXECUTIVE_POSITION_TITLE,
+                )
+                .limit(1)
+            )
+        ).first()
+        return row is not None
 
     async def _check_utr_unique(
         self,

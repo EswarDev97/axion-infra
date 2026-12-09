@@ -105,6 +105,10 @@ async def async_engine():
     from services.storage.models import FileMetadata
     # Report Service models
     from services.report.models import Report, ReportParameter, ReportExecution
+    # Billing Service models
+    from services.billing.models import (
+        Quote, QuoteItem, Invoice, InvoiceItem, ExchangeRate
+    )
 
     engine = create_async_engine(
         settings.database_url,

@@ -25,6 +25,7 @@ interface EmployeeListProps {
   searchParams: {
     search?: string;
     department?: string;
+    role?: string;
     status?: string;
     type?: string;
     page?: string;
@@ -75,6 +76,7 @@ export function EmployeeList({ searchParams }: EmployeeListProps) {
 
       if (searchParams.search) filters.search = searchParams.search;
       if (searchParams.department) filters.departmentId = searchParams.department;
+      if (searchParams.role) filters.role = searchParams.role;
       if (searchParams.status) filters.status = searchParams.status;
       if (searchParams.type) filters.employmentType = searchParams.type as Employee['employmentType'];
       if (searchParams.page) filters.page = parseInt(searchParams.page);
@@ -101,6 +103,7 @@ export function EmployeeList({ searchParams }: EmployeeListProps) {
     const params = new URLSearchParams();
     if (searchParams.search) params.set('search', searchParams.search);
     if (searchParams.department) params.set('department', searchParams.department);
+    if (searchParams.role) params.set('role', searchParams.role);
     if (searchParams.status) params.set('status', searchParams.status);
     if (searchParams.type) params.set('type', searchParams.type);
     params.set('page', String(page));

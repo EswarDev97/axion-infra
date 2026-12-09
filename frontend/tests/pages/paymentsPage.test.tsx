@@ -1314,7 +1314,15 @@ describe('PaymentsPageClient', () => {
       updatedAt: '',
     });
 
+    // The employee record getMe() returns for the person using the page.
+    const loggedInAs = (positionTitle: string): Employee => ({
+      ...makeExecutive('me-1', 'Mia Manager', null, null),
+      positionTitle,
+    });
+
     beforeEach(() => {
+      // Back-office by default: Conv KMs is editable unless a test says otherwise.
+      mockedGetMe.mockResolvedValue(loggedInAs('Operations Manager'));
       const executives = [
         makeExecutive('emp-1', 'Jane Doe', '300.00', '5.00'),
         makeExecutive('emp-2', 'Sam Fee', '400.00', '8.00'),
@@ -1329,30 +1337,45 @@ describe('PaymentsPageClient', () => {
       mockedUpdate.mockResolvedValue(makePayment());
     });
 
-    const waitForDropdowns = async (dialog: HTMLElement) => {
+    // Conv KMs is read-only until the page has checked who is logged in, so by
+    // default these helpers wait for it to become editable; pass 'any' for a
+    // test where it stays read-only.
+    type ConvKmsWait = 'editable' | 'any';
+
+    const waitForDropdowns = async (dialog: HTMLElement, convKms: ConvKmsWait = 'editable') => {
       await waitFor(() => {
         expect(within(dialog).getByRole('option', { name: 'Acme Insurance' })).toBeInTheDocument();
         expect(within(dialog).getByRole('option', { name: 'Ravi Norates' })).toBeInTheDocument();
+        if (convKms === 'editable') {
+          expect(within(dialog).getByLabelText('Conv KMs')).toBeEnabled();
+        }
       });
     };
 
-    const openAddModal = async (user: ReturnType<typeof userEvent.setup>) => {
+    const openAddModal = async (
+      user: ReturnType<typeof userEvent.setup>,
+      convKms: ConvKmsWait = 'editable'
+    ) => {
       render(<PaymentsPageClient />);
       await waitFor(() => {
         expect(mockedList).toHaveBeenCalled();
       });
       await user.click(screen.getByRole('button', { name: /add work/i }));
       const dialog = screen.getByRole('dialog');
-      await waitForDropdowns(dialog);
+      await waitForDropdowns(dialog, convKms);
       return dialog;
     };
 
-    const openEditModal = async (user: ReturnType<typeof userEvent.setup>, payment: Payment) => {
+    const openEditModal = async (
+      user: ReturnType<typeof userEvent.setup>,
+      payment: Payment,
+      convKms: ConvKmsWait = 'editable'
+    ) => {
       mockedList.mockResolvedValue({ items: [payment], total: 1, page: 1, limit: 20, pages: 1 });
       render(<PaymentsPageClient />);
       await user.click(await screen.findByTitle('Edit'));
       const dialog = screen.getByRole('dialog');
-      await waitForDropdowns(dialog);
+      await waitForDropdowns(dialog, convKms);
       return dialog;
     };
 
@@ -1529,6 +1552,123 @@ describe('PaymentsPageClient', () => {
       expect(body.convKms).toBe('30');
       expect(body).not.toHaveProperty('feFee');
       expect(body).not.toHaveProperty('feConvRate');
+    });
+
+    describe('Conv KMs for a Field Executive login', () => {
+      const readOnlyHint = /only back-office users can change conv kms/i;
+
+      it('shows Conv KMs read-only to a Field Executive', async () => {
+        mockedGetMe.mockResolvedValue(loggedInAs('Field Executive'));
+        const user = userEvent.setup();
+        const dialog = await openAddModal(user, 'any');
+
+        expect(await within(dialog).findByText(readOnlyHint)).toBeInTheDocument();
+        expect(shown(dialog, 'Conv KMs')).toBeDisabled();
+      });
+
+      it('still shows the stored Conv KMs and amounts to a Field Executive', async () => {
+        mockedGetMe.mockResolvedValue(loggedInAs('Field Executive'));
+        const user = userEvent.setup();
+        const dialog = await openEditModal(user, storedPayment(), 'any');
+
+        expect(await within(dialog).findByText(readOnlyHint)).toBeInTheDocument();
+        expect(shown(dialog, 'Conv KMs')).toHaveDisplayValue('20.00');
+        expect(shown(dialog, 'FE Conv')).toHaveDisplayValue('80.00');
+        expect(shown(dialog, 'Total FE Fees')).toHaveDisplayValue('330.00');
+      });
+
+      it('keeps Conv KMs read-only until the check has finished', async () => {
+        mockedGetMe.mockReturnValue(new Promise(() => undefined));
+        const user = userEvent.setup();
+        const dialog = await openAddModal(user, 'any');
+
+        expect(shown(dialog, 'Conv KMs')).toBeDisabled();
+        expect(within(dialog).queryByText(readOnlyHint)).not.toBeInTheDocument();
+      });
+
+      it('leaves Conv KMs editable for a user whose position is not Field Executive', async () => {
+        const user = userEvent.setup();
+        const dialog = await openAddModal(user);
+
+        expect(shown(dialog, 'Conv KMs')).toBeEnabled();
+        expect(within(dialog).queryByText(readOnlyHint)).not.toBeInTheDocument();
+      });
+
+      it.each([404, 403])(
+        'leaves Conv KMs editable when the lookup is refused with status %i',
+        async (status) => {
+          mockedGetMe.mockRejectedValue({ status, code: 'REFUSED', message: 'Refused' });
+          const user = userEvent.setup();
+          const dialog = await openAddModal(user);
+
+          expect(shown(dialog, 'Conv KMs')).toBeEnabled();
+          expect(within(dialog).queryByText(/could not check/i)).not.toBeInTheDocument();
+        }
+      );
+
+      it('keeps Conv KMs read-only and shows the error when the lookup fails for another reason', async () => {
+        mockedGetMe.mockRejectedValue({ status: 500, code: 'INTERNAL', message: 'Employee service is down' });
+        const user = userEvent.setup();
+        const dialog = await openAddModal(user, 'any');
+
+        expect(
+          await within(dialog).findByText(/could not check.*employee service is down/i)
+        ).toBeInTheDocument();
+        expect(shown(dialog, 'Conv KMs')).toBeDisabled();
+      });
+
+      it('gives a Super Admin an editable Conv KMs without looking anyone up', async () => {
+        (useAuthStore as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+          (
+            selector: (state: {
+              hasPermission: (p: string) => boolean;
+              hasAnyPermission: (p: string[]) => boolean;
+              hasAnyRole: (r: string[]) => boolean;
+            }) => unknown
+          ) =>
+            selector({
+              hasPermission: () => true,
+              hasAnyPermission: () => true,
+              hasAnyRole: (roles) => roles.includes('SUPER_ADMIN'),
+            })
+        );
+        // Even a Super Admin who also has a Field Executive record is not restricted.
+        mockedGetMe.mockResolvedValue(loggedInAs('Field Executive'));
+        const user = userEvent.setup();
+        const dialog = await openAddModal(user);
+
+        expect(shown(dialog, 'Conv KMs')).toBeEnabled();
+        expect(mockedGetMe).not.toHaveBeenCalled();
+      });
+
+      it('does not send convKms when a Field Executive creates a record', async () => {
+        mockedGetMe.mockResolvedValue(loggedInAs('Field Executive'));
+        const user = userEvent.setup();
+        const dialog = await openAddModal(user, 'any');
+        await within(dialog).findByText(readOnlyHint);
+        await fillRequiredFields(user, dialog, 'emp-1');
+
+        await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+
+        await waitFor(() => expect(mockedCreate).toHaveBeenCalledTimes(1));
+        const body = mockedCreate.mock.calls[0][0] as Record<string, unknown>;
+        expect(body).not.toHaveProperty('convKms');
+        expect(body.executiveEmployeeId).toBe('emp-1');
+      });
+
+      it('does not send convKms when a Field Executive updates a record', async () => {
+        mockedGetMe.mockResolvedValue(loggedInAs('Field Executive'));
+        const user = userEvent.setup();
+        const dialog = await openEditModal(user, storedPayment(), 'any');
+        await within(dialog).findByText(readOnlyHint);
+
+        await user.click(within(dialog).getByRole('button', { name: 'Update' }));
+
+        await waitFor(() => expect(mockedUpdate).toHaveBeenCalledTimes(1));
+        const [, body] = mockedUpdate.mock.calls[0] as [string, Record<string, unknown>];
+        expect(body).not.toHaveProperty('convKms');
+        expect(body.executiveEmployeeId).toBe('emp-1');
+      });
     });
   });
 });

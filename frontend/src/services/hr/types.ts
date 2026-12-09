@@ -163,6 +163,8 @@ export interface EmployeeFilters {
   status?: string;
   employmentType?: string;
   search?: string;
+  // Role code, e.g. 'MANAGER'
+  role?: string;
 }
 
 // ============================================================================

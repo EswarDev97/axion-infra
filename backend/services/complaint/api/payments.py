@@ -34,6 +34,7 @@ from shared.dependencies import (
     require_any_permission,
     require_permission,
 )
+from shared.exceptions import AuthzInsufficientPermissionException
 from shared.schemas import ApiResponse
 
 from ..schemas.payment import (
@@ -45,6 +46,20 @@ from ..schemas.payment import (
 from ..services.payment_service import PaymentService
 
 router = APIRouter(prefix="/payments", tags=["payments"])
+
+
+async def _require_may_change_conv_kms(
+    service: PaymentService, current_user: CurrentUser, tenant_id: UUID
+) -> None:
+    """Field Executives may see Conv KMs but not set, change or clear it.
+    The Work form shows it read-only to them; this is what enforces that
+    when the API is called directly. A Super Admin is never restricted."""
+    if current_user.is_super_admin():
+        return
+    if await service.is_field_executive_user(current_user.user_id, tenant_id):
+        raise AuthzInsufficientPermissionException(
+            "Field Executives cannot change Conv KMs"
+        )
 
 
 @router.post(
@@ -62,6 +77,8 @@ async def create_payment(
 ):
     request_id = UUID(x_request_id) if x_request_id else uuid4()
     service = PaymentService(db)
+    if data.conv_kms is not None:
+        await _require_may_change_conv_kms(service, current_user, tenant_id)
     payment = await service.create(data, tenant_id, current_user.user_id)
     return ApiResponse(
         success=True,
@@ -192,6 +209,9 @@ async def update_payment(
     payment = await service.get_by_id(payment_id, tenant_id)
     if not payment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
+    # Sending the stored value back (or nothing) is not a change.
+    if "conv_kms" in data.model_fields_set and data.conv_kms != payment.conv_kms:
+        await _require_may_change_conv_kms(service, current_user, tenant_id)
     payment = await service.update(payment, data, current_user.user_id)
     return ApiResponse(
         success=True,

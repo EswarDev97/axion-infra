@@ -66,6 +66,8 @@ const PAYMENT_MODES = [
 // Conv KMs: up to 5 whole digits and 2 decimals, nothing else.
 const CONV_KMS_PATTERN = /^(\d{1,5}(\.\d{0,2})?)?$/;
 
+const FIELD_EXECUTIVE_POSITION_TITLE = 'Field Executive';
+
 const emptyForm = {
   caseReference: '',
   caseType: '',
@@ -100,6 +102,16 @@ function describeSaveError(e: unknown): string {
     }
   }
   return apiError.message || 'Failed to save payment';
+}
+
+// An API client rejection carries `status` and `message`; anything else that
+// gets thrown is reported with whatever text it has, never swallowed.
+function describeFailure(reason: unknown): { status: number | null; message: string } {
+  const failure = reason as { status?: unknown; message?: unknown } | null;
+  return {
+    status: typeof failure?.status === 'number' ? failure.status : null,
+    message: typeof failure?.message === 'string' && failure.message ? failure.message : 'Unknown error',
+  };
 }
 
 // Defined at module scope (not inside PaymentsPageClient) so it keeps a
@@ -200,6 +212,45 @@ export function PaymentsPageClient() {
   const [financers, setFinancers] = useState<Client[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
 
+  // A Field Executive login may see Conv KMs but not change it (the server
+  // refuses it too). Who is logged in comes from getMe(); until that answers
+  // the field stays read-only. A Super Admin is never restricted, so is not
+  // looked up. No employee record (404) or no permission to read one (403:
+  // back-office roles such as Manager lack employees:read:self) means not a
+  // Field Executive. Any other failure keeps the field read-only and says so.
+  const isSuperAdmin = isMounted && hasAnyRole(['SUPER_ADMIN']);
+  const [convKmsAccess, setConvKmsAccess] = useState<'checking' | 'editable' | 'readOnly'>('checking');
+  const [convKmsAccessError, setConvKmsAccessError] = useState<string | null>(null);
+  const convKmsEditable = convKmsAccess === 'editable';
+
+  useEffect(() => {
+    if (!isMounted) return;
+    if (isSuperAdmin) {
+      setConvKmsAccess('editable');
+      return;
+    }
+    let cancelled = false;
+    employeeService.getMe().then(
+      (me) => {
+        if (cancelled) return;
+        setConvKmsAccess(me.positionTitle === FIELD_EXECUTIVE_POSITION_TITLE ? 'readOnly' : 'editable');
+      },
+      (reason: unknown) => {
+        if (cancelled) return;
+        const { status, message } = describeFailure(reason);
+        if (status === 404 || status === 403) {
+          setConvKmsAccess('editable');
+          return;
+        }
+        setConvKmsAccess('readOnly');
+        setConvKmsAccessError(`Could not check whether you can change Conv KMs: ${message}`);
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [isMounted, isSuperAdmin]);
+
   // ID -> display name lookups for rendering payments.clientId/executiveEmployeeId
   // as names in the table and export (the backend only returns raw FK ids).
   const clientNameById = useMemo(() => {
@@ -220,7 +271,7 @@ export function PaymentsPageClient() {
   // position later changed away from Field Executive — still resolve to a
   // name in the table/export rather than falling back to the raw id.
   const fieldExecutives = useMemo(
-    () => employees.filter((e) => e.positionTitle === 'Field Executive'),
+    () => employees.filter((e) => e.positionTitle === FIELD_EXECUTIVE_POSITION_TITLE),
     [employees]
   );
 
@@ -554,8 +605,9 @@ export function PaymentsPageClient() {
       transactionDatetime: undefined,
       amount: undefined,
       // A trailing "." is dropped; blank is null. feFee and feConvRate are
-      // never sent: the server sets them from the executive.
-      convKms: formData.convKms.replace(/\.$/, '') || null,
+      // never sent: the server sets them from the executive. convKms is left
+      // out when this user cannot change it, so the stored value stays as is.
+      ...(convKmsEditable ? { convKms: formData.convKms.replace(/\.$/, '') || null } : {}),
     };
 
     if (formData.billingStatus === 'COMPANY_BILLING') {
@@ -1078,10 +1130,16 @@ export function PaymentsPageClient() {
               <FormField label="FE Conv Rate" htmlFor="feConvRate">
                 <Input id="feConvRate" value={feConvRate ?? ''} disabled readOnly />
               </FormField>
-              <FormField label="Conv KMs" htmlFor="convKms">
+              <FormField
+                label="Conv KMs"
+                htmlFor="convKms"
+                error={convKmsAccessError ?? false}
+                hint={convKmsAccess === 'readOnly' ? 'Only back-office users can change Conv KMs' : undefined}
+              >
                 <Input
                   id="convKms"
                   inputMode="decimal"
+                  disabled={!convKmsEditable}
                   value={formData.convKms}
                   onChange={(e) => {
                     if (CONV_KMS_PATTERN.test(e.target.value)) handleChange('convKms', e.target.value);
