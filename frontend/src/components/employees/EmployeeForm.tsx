@@ -97,7 +97,10 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
       if (empResult.status === 'fulfilled')
         setManagers(empResult.value.items.filter((e) => e.id !== employee?.id));
       else console.error('Failed to load managers:', empResult.reason);
-      if (rolesResult.status === 'fulfilled') setRoles(rolesResult.value.items);
+      if (rolesResult.status === 'fulfilled')
+        // Super Admin is provisioned separately, not assignable when adding
+        // a regular employee — exclude it from this dropdown.
+        setRoles(rolesResult.value.items.filter((r) => r.code !== 'SUPER_ADMIN'));
       else console.error('Failed to load roles:', rolesResult.reason);
     };
     fetchData();
