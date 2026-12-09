@@ -263,6 +263,18 @@ describe('PaymentsPageClient', () => {
         );
       });
     });
+
+    it('tells the user in the search box that the UTR number can be searched', async () => {
+      render(<PaymentsPageClient />);
+      await waitFor(() => {
+        expect(mockedList).toHaveBeenCalledTimes(1);
+      });
+
+      expect(screen.getByPlaceholderText(/search payments/i)).toHaveAttribute(
+        'placeholder',
+        expect.stringMatching(/UTR/)
+      );
+    });
   });
 
   describe('sorting', () => {
@@ -1188,6 +1200,11 @@ describe('PaymentsPageClient', () => {
         'Transaction Date',
         'Amount',
         'Lead Created Date',
+        'FE Fees',
+        'FE Conv Rate',
+        'Conv KMs',
+        'FE Conv',
+        'Total FE Fees',
       ];
       expect(Object.keys(rows[0])).toEqual(expectedHeaders);
 
@@ -1283,6 +1300,78 @@ describe('PaymentsPageClient', () => {
       // The page's own list fetch uses a small page size (20); export
       // must request substantially more to cover all matching rows.
       expect(exportCallArgs.limit).toBeGreaterThan(100);
+    });
+
+    const exportPayments = async (payments: Payment[]) => {
+      const user = userEvent.setup();
+      mockedList.mockResolvedValue({
+        items: payments,
+        total: payments.length,
+        page: 1,
+        limit: 200,
+        pages: 1,
+      });
+      render(<PaymentsPageClient />);
+      await waitFor(() => {
+        expect(screen.getByText(payments[0].caseReference)).toBeInTheDocument();
+      });
+      await user.click(screen.getByRole('button', { name: /export to excel/i }));
+    };
+
+    it('exports the FE values as numbers, with zero kept and a missing value left blank', async () => {
+      await exportPayments([
+        makePayment({
+          id: 'pay-1',
+          caseReference: 'CASE-1001',
+          feFee: '300.00',
+          feConvRate: '5.00',
+          convKms: '20.00',
+          feConv: '100.00',
+          totalFeFees: '400.00',
+        }),
+        makePayment({
+          id: 'pay-2',
+          caseReference: 'CASE-1002',
+          feFee: '0.00',
+          feConvRate: '0.00',
+          convKms: null,
+          feConv: null,
+          totalFeFees: '0.00',
+        }),
+        // A record saved before the FE columns existed has no FE values at all.
+        makePayment({ id: 'pay-3', caseReference: 'CASE-1003' }),
+      ]);
+
+      await waitFor(() => expect(mockedJsonToSheet).toHaveBeenCalledTimes(1));
+      const rows = mockedJsonToSheet.mock.calls[0][0] as Record<string, unknown>[];
+      expect(rows[0]).toMatchObject({
+        'FE Fees': 300,
+        'FE Conv Rate': 5,
+        'Conv KMs': 20,
+        'FE Conv': 100,
+        'Total FE Fees': 400,
+      });
+      expect(rows[1]).toMatchObject({
+        'FE Fees': 0,
+        'FE Conv Rate': 0,
+        'Conv KMs': '',
+        'FE Conv': '',
+        'Total FE Fees': 0,
+      });
+      expect(rows[2]).toMatchObject({
+        'FE Fees': '',
+        'FE Conv Rate': '',
+        'Conv KMs': '',
+        'FE Conv': '',
+        'Total FE Fees': '',
+      });
+    });
+
+    it('stops the export and says which value is wrong when an FE value is not a number', async () => {
+      await exportPayments([makePayment({ caseReference: 'CASE-1001', feFee: 'abc' })]);
+
+      expect(await screen.findByText(/cannot export fe fees/i)).toBeInTheDocument();
+      expect(mockedWriteFile).not.toHaveBeenCalled();
     });
   });
 

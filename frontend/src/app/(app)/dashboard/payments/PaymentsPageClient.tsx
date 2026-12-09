@@ -104,6 +104,17 @@ function describeSaveError(e: unknown): string {
   return apiError.message || 'Failed to save payment';
 }
 
+// The API sends decimals as strings. The export writes them as numbers so the
+// spreadsheet can total them; a missing value stays blank and zero stays zero.
+function exportNumber(label: string, value: string | null | undefined): number | '' {
+  if (value == null || value === '') return '';
+  const number = Number(value);
+  if (!Number.isFinite(number)) {
+    throw new Error(`Cannot export ${label}: "${value}" is not a number`);
+  }
+  return number;
+}
+
 // An API client rejection carries `status` and `message`; anything else that
 // gets thrown is reported with whatever text it has, never swallowed.
 function describeFailure(reason: unknown): { status: number | null; message: string } {
@@ -435,6 +446,11 @@ export function PaymentsPageClient() {
         'Transaction Date': payment.transactionDatetime ?? '',
         Amount: payment.amount ?? '',
         'Lead Created Date': payment.createdAt,
+        'FE Fees': exportNumber('FE Fees', payment.feFee),
+        'FE Conv Rate': exportNumber('FE Conv Rate', payment.feConvRate),
+        'Conv KMs': exportNumber('Conv KMs', payment.convKms),
+        'FE Conv': exportNumber('FE Conv', payment.feConv),
+        'Total FE Fees': exportNumber('Total FE Fees', payment.totalFeFees),
       }));
 
       const worksheet = XLSX.utils.json_to_sheet(rows);
@@ -726,7 +742,7 @@ export function PaymentsPageClient() {
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
             <Input
-              placeholder="Search payments..."
+              placeholder="Search payments by case, vehicle or UTR..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}

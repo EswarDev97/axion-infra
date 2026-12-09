@@ -11,7 +11,7 @@ Plan: `aicodepath-docs/plan/2026-12-08-operations-enhancements-plan.md`
 | T2 | aicodepath-react-expert | Commit the Super Admin dropdown fix with a test | `FT tests/components/employees/EmployeeForm.test.tsx` exits 0; its commit lists exactly 2 files | — | 1 | DONE |
 | T3 | aicodepath-typescript-expert | FE fee preview calculation and employee rate types | `FT tests/utils/feFees.test.ts` exits 0; `tsc --noEmit` reports nothing for that file | — | 1 | DONE |
 | T4 | aicodepath-react-expert | Shared role label helper | `FT tests/utils/roleLabels.test.ts` exits 0 | — | 1 | DONE |
-| T5 | aicodepath-frontend-architect | Invoice list columns | `FT tests/pages/invoicesPage.test.tsx` exits 0 | T25 | 7 | TODO |
+| T5 | aicodepath-frontend-architect | Invoice list columns | `FT tests/pages/invoicesPage.test.tsx` exits 0 | T25 | 7 | DONE |
 | T6 | aicodepath-test-engineer | Baseline comparison script | `bash aicodepath-docs/baseline/check-baseline.test.sh` exits 0; `CHECK` exits 0 | T1 | 2 | DONE |
 | T7 | aicodepath-database-architect | [SPIKE] Rehearsal copy and merge downgrade probe | `alembic current` on the copy lists both revisions as head; ADR records the probe result | T1 | 2 | DONE |
 | T8 | aicodepath-python-expert | FE amount calculation | `BT tests/unit/complaint/test_payment_fe_fees.py` exits 0 | T1 | 2 | DONE |
@@ -35,8 +35,8 @@ Plan: `aicodepath-docs/plan/2026-12-08-operations-enhancements-plan.md`
 | T26 | aicodepath-fastapi-expert | Employee API returns rates | `BT tests/unit/hr/test_employee_rates.py` exits 0 | T18 | 4 | DONE |
 | T27 | aicodepath-fastapi-expert | Role filter in the employee service | `BT tests/unit/hr/test_employee_role_filter.py` exits 0 | T18 | 4 | DONE |
 | T28 | aicodepath-fastapi-expert | Copy executive rates onto Work records | `BT tests/unit/complaint/test_payment_fe_fees.py` exits 0; `CHECK` exits 0 | T9, T12, T19 | 4 | DONE |
-| T29 | aicodepath-react-expert | Work export columns and search hint | `FT tests/pages/paymentsPage.test.tsx` exits 0 | T23 | 7 | TODO |
-| T30 | aicodepath-react-expert | Voucher # column header | `FT tests/pages/expenseApprovalsPage.test.tsx` exits 0; `CHECK` exits 0 | T15 | 7 | TODO |
+| T29 | aicodepath-react-expert | Work export columns and search hint | `FT tests/pages/paymentsPage.test.tsx` exits 0 | T23 | 7 | DONE |
+| T30 | aicodepath-react-expert | Voucher # column header | `FT tests/pages/expenseApprovalsPage.test.tsx` exits 0; `CHECK` exits 0 | T15 | 7 | DONE |
 | T31 | aicodepath-fastapi-expert | `role` query parameter on the employee list | `BT tests/unit/hr/test_employee_role_filter.py` exits 0 | T26, T27 | 5 | DONE |
 | T32 | aicodepath-fastapi-expert | Block Field Executives from changing Conv KMs | `BT tests/unit/complaint/test_payment_fe_permissions.py` exits 0; `CHECK` exits 0 | T28 | 6 | DONE |
 | T33 | aicodepath-qa | PRD walkthrough on a local stack and acceptance | PRD functional and quality items and design section 8 criteria pass with evidence; owner confirmed the seven screens; `CHECK` and `npm run build` exit 0 | T5, T6, T16, T21, T22, T24, T25, T29, T30, T31, T32 | 8 | TODO |
