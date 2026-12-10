@@ -67,6 +67,14 @@ export function EmployeeProfile({ employeeId }: EmployeeProfileProps) {
     );
   }
 
+  const formatAmount = (value: number | string | null | undefined) =>
+    value != null
+      ? Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : 'Not set';
+
+  // A Field Executive is paid per case, so the rates are shown in place of Salary.
+  const isFieldExecutive = employee.positionTitle === 'Field Executive';
+
   const details = [
     { label: 'Employee Code', value: employee.employeeCode },
     { label: 'First Name', value: employee.firstName },
@@ -88,7 +96,12 @@ export function EmployeeProfile({ employeeId }: EmployeeProfileProps) {
       ),
     },
     { label: 'Employment Type', value: employee.employmentType.replace(/_/g, ' ') },
-    { label: 'Salary', value: employee.salary != null ? Number(employee.salary).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'Not set' },
+    ...(isFieldExecutive
+      ? [
+          { label: 'Rate per Case', value: formatAmount(employee.ratePerCase) },
+          { label: 'Conv Rate', value: formatAmount(employee.convRate) },
+        ]
+      : [{ label: 'Salary', value: formatAmount(employee.salary) }]),
     { label: 'Created', value: employee.createdAt ? new Date(employee.createdAt).toLocaleDateString() : '-' },
     { label: 'Last Updated', value: employee.updatedAt ? new Date(employee.updatedAt).toLocaleDateString() : '-' },
   ];

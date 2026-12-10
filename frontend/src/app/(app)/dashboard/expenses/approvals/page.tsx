@@ -88,7 +88,7 @@ export default function ExpenseApprovalsPage() {
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-4 py-3 text-left text-sm font-medium text-gray-500">Request #</th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-gray-500">Voucher #</th>
                 <th className="px-4 py-3 text-left text-sm font-medium text-gray-500">Title</th>
                 <th className="px-4 py-3 text-left text-sm font-medium text-gray-500">Employee</th>
                 <th className="px-4 py-3 text-left text-sm font-medium text-gray-500">Items</th>

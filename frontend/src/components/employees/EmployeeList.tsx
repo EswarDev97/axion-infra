@@ -16,6 +16,7 @@ import { Alert } from '@/components/feedback/Alert';
 import { Modal, ModalFooter } from '@/components/feedback/Modal';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { FormField } from '@/components/form/FormField';
+import { formatRoleLabel } from '@/components/employees/roleLabels';
 import { employeeService, type Employee, type EmployeeFilters } from '@/services/hr';
 import { useAuthStore } from '@/stores/authStore';
 import type { PaginationMeta } from '@/services/api/types';
@@ -24,6 +25,7 @@ interface EmployeeListProps {
   searchParams: {
     search?: string;
     department?: string;
+    role?: string;
     status?: string;
     type?: string;
     page?: string;
@@ -39,17 +41,6 @@ const statusColors: Record<string, 'neutral' | 'success' | 'warning' | 'error' |
   RETIRED: 'neutral',
   INACTIVE: 'error',
 };
-
-// Display-only override for the role code shown in the Role column —
-// the underlying code (e.g. 'MANAGER') still drives permission checks
-// everywhere else; this only changes what the badge text reads.
-const roleDisplayLabels: Record<string, string> = {
-  MANAGER: 'Wings Manager',
-};
-
-function formatRoleLabel(code: string): string {
-  return roleDisplayLabels[code] ?? code.replace(/_/g, ' ');
-}
 
 export function EmployeeList({ searchParams }: EmployeeListProps) {
   const router = useRouter();
@@ -85,6 +76,7 @@ export function EmployeeList({ searchParams }: EmployeeListProps) {
 
       if (searchParams.search) filters.search = searchParams.search;
       if (searchParams.department) filters.departmentId = searchParams.department;
+      if (searchParams.role) filters.role = searchParams.role;
       if (searchParams.status) filters.status = searchParams.status;
       if (searchParams.type) filters.employmentType = searchParams.type as Employee['employmentType'];
       if (searchParams.page) filters.page = parseInt(searchParams.page);
@@ -111,6 +103,7 @@ export function EmployeeList({ searchParams }: EmployeeListProps) {
     const params = new URLSearchParams();
     if (searchParams.search) params.set('search', searchParams.search);
     if (searchParams.department) params.set('department', searchParams.department);
+    if (searchParams.role) params.set('role', searchParams.role);
     if (searchParams.status) params.set('status', searchParams.status);
     if (searchParams.type) params.set('type', searchParams.type);
     params.set('page', String(page));

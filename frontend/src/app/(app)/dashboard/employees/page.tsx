@@ -12,6 +12,7 @@ interface EmployeesPageProps {
   searchParams: {
     search?: string;
     department?: string;
+    role?: string;
     status?: string;
     type?: string;
     page?: string;

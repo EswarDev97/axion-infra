@@ -188,6 +188,8 @@ export interface Invoice {
   tenantId: string;
   clientId: string;
   client?: ClientInfo | null;
+  // Set by the invoice list endpoint only; null when the client cannot be found
+  clientName?: string | null;
   quoteId?: string | null;
   quote?: QuoteInfo | null;
   quoteNumber?: string | null;

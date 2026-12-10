@@ -10,6 +10,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+# Rates are stored as NUMERIC(10,2).
+_RATE_MAX = Decimal("99999999.99")
+
 
 class ClientType(str, Enum):
     CLIENT = "CLIENT"
@@ -29,6 +32,18 @@ class ClientCreateRequest(BaseModel):
     is_active: bool = Field(True, alias="isActive")
     default_tax_type: Optional[str] = Field(None, alias="defaultTaxType")
     default_tax_rate: Optional[Decimal] = Field(None, alias="defaultTaxRate")
+    two_wheeler_rate: Optional[Decimal] = Field(
+        None, ge=0, le=_RATE_MAX, decimal_places=2, alias="twoWheelerRate"
+    )
+    four_wheeler_rate: Optional[Decimal] = Field(
+        None, ge=0, le=_RATE_MAX, decimal_places=2, alias="fourWheelerRate"
+    )
+    commercial_rate: Optional[Decimal] = Field(
+        None, ge=0, le=_RATE_MAX, decimal_places=2, alias="commercialRate"
+    )
+    conveyance_rate: Optional[Decimal] = Field(
+        None, ge=0, le=_RATE_MAX, decimal_places=2, alias="convRate"
+    )
 
 
 class ClientUpdateRequest(BaseModel):
@@ -44,6 +59,18 @@ class ClientUpdateRequest(BaseModel):
     is_active: Optional[bool] = Field(None, alias="isActive")
     default_tax_type: Optional[str] = Field(None, alias="defaultTaxType")
     default_tax_rate: Optional[Decimal] = Field(None, alias="defaultTaxRate")
+    two_wheeler_rate: Optional[Decimal] = Field(
+        None, ge=0, le=_RATE_MAX, decimal_places=2, alias="twoWheelerRate"
+    )
+    four_wheeler_rate: Optional[Decimal] = Field(
+        None, ge=0, le=_RATE_MAX, decimal_places=2, alias="fourWheelerRate"
+    )
+    commercial_rate: Optional[Decimal] = Field(
+        None, ge=0, le=_RATE_MAX, decimal_places=2, alias="commercialRate"
+    )
+    conveyance_rate: Optional[Decimal] = Field(
+        None, ge=0, le=_RATE_MAX, decimal_places=2, alias="convRate"
+    )
 
 
 class ClientResponse(BaseModel):
@@ -60,6 +87,10 @@ class ClientResponse(BaseModel):
     is_active: bool = Field(alias="isActive")
     default_tax_type: Optional[str] = Field(None, alias="defaultTaxType")
     default_tax_rate: Optional[Decimal] = Field(None, alias="defaultTaxRate")
+    two_wheeler_rate: Optional[Decimal] = Field(None, alias="twoWheelerRate")
+    four_wheeler_rate: Optional[Decimal] = Field(None, alias="fourWheelerRate")
+    commercial_rate: Optional[Decimal] = Field(None, alias="commercialRate")
+    conveyance_rate: Optional[Decimal] = Field(None, alias="convRate")
     created_at: datetime = Field(alias="createdAt")
     updated_at: datetime = Field(alias="updatedAt")
 

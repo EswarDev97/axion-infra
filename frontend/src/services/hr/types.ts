@@ -103,6 +103,9 @@ export interface Employee {
   status: string;
   employmentType: string;
   salary?: number | null;
+  // Field Executive pay, decimal strings from the API (set for that position only)
+  ratePerCase?: string | null;
+  convRate?: string | null;
   role?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -126,7 +129,11 @@ export interface EmployeeCreateRequest {
   managerId?: string;
   dateOfJoining: string;
   employmentType?: string;
-  salary?: number;
+  salary?: number | null;
+  // Field Executive pay as decimal strings; the server keeps only the fields
+  // that apply to the chosen position.
+  ratePerCase?: string | null;
+  convRate?: string | null;
   userId?: string;
   leaveBalances?: LeaveBalanceInput[];
 }
@@ -144,6 +151,8 @@ export interface EmployeeUpdateRequest {
   status?: string;
   employmentType?: string;
   salary?: number | null;
+  ratePerCase?: string | null;
+  convRate?: string | null;
   dateOfExit?: string | null;
 }
 
@@ -154,6 +163,8 @@ export interface EmployeeFilters {
   status?: string;
   employmentType?: string;
   search?: string;
+  // Role code, e.g. 'MANAGER'
+  role?: string;
 }
 
 // ============================================================================

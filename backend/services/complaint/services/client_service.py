@@ -33,6 +33,12 @@ class ClientService:
             phone=data.phone,
             address=data.address,
             is_active=data.is_active,
+            default_tax_type=data.default_tax_type or "NONE",
+            default_tax_rate=data.default_tax_rate,
+            two_wheeler_rate=data.two_wheeler_rate,
+            four_wheeler_rate=data.four_wheeler_rate,
+            commercial_rate=data.commercial_rate,
+            conveyance_rate=data.conveyance_rate,
             created_by=user_id,
             updated_by=user_id,
         )

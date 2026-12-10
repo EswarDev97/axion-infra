@@ -207,11 +207,20 @@ async def list_invoices(
 
     service = InvoiceService(db)
     invoices, total = await service.list_invoices(user.tenant_id, pagination, filters)
+    client_names = await service.get_client_names(
+        (inv.client_id for inv in invoices), user.tenant_id
+    )
 
     return ApiResponse(
         success=True,
         data={
-            "items": [_invoice_to_response(inv) for inv in invoices],
+            "items": [
+                {
+                    **_invoice_to_response(inv),
+                    "clientName": client_names.get(inv.client_id),
+                }
+                for inv in invoices
+            ],
             "pagination": _build_pagination_meta(page, page_size, total).model_dump(by_alias=True),
         },
         message="Invoices retrieved",

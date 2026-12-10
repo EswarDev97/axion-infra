@@ -40,6 +40,11 @@ class Client(Base):
     default_currency: Mapped[Optional[str]] = mapped_column(String(3), nullable=True, default="INR")
     default_tax_type: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, default="NONE")
     default_tax_rate: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2), nullable=True)
+    # Commercials: per-case rates agreed with the client
+    two_wheeler_rate: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)
+    four_wheeler_rate: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)
+    commercial_rate: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)
+    conveyance_rate: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     created_at: Mapped[datetime] = mapped_column(nullable=False, server_default=func.now())

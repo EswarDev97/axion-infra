@@ -54,6 +54,8 @@ def _employee_to_response(emp, role: str = None) -> EmployeeResponse:
         status=emp.status,
         employmentType=emp.employment_type,
         salary=emp.salary,
+        ratePerCase=emp.rate_per_case,
+        convRate=emp.conveyance_rate,
         role=role,
         userId=emp.user_id,
         tenantId=emp.tenant_id,
@@ -94,6 +96,7 @@ async def list_employees(
     status: str | None = Query(None),
     employment_type: str | None = Query(None, alias="employmentType"),
     search: str | None = Query(None),
+    role: str | None = Query(None),
     x_request_id: Annotated[str | None, Header()] = None
 ):
     """List all employees."""
@@ -105,7 +108,8 @@ async def list_employees(
         managerId=manager_id,
         status=status,
         employmentType=employment_type,
-        search=search
+        search=search,
+        role=role
     )
 
     async with db_manager.session(tenant_id=user.tenant_id) as db:
@@ -168,7 +172,9 @@ async def create_employee(
             manager_id=body.manager_id,
             employment_type=body.employment_type,
             salary=body.salary,
-            user_id=body.user_id
+            user_id=body.user_id,
+            rate_per_case=body.rate_per_case,
+            conveyance_rate=body.conveyance_rate
         )
 
         # Auto-initialize leave balances for the current year
@@ -251,8 +257,12 @@ async def list_field_executives(
         employees = await service.list_by_position_title(user.tenant_id, "Field Executive")
 
         role_map = await _get_employee_roles(db, employees)
+        # Payments-only callers read this list, so never expose a salary here;
+        # the Work form only needs the rates.
         items = [
-            _employee_to_response(e, role=role_map.get(str(e.user_id)))
+            _employee_to_response(e, role=role_map.get(str(e.user_id))).model_copy(
+                update={"salary": None}
+            )
             for e in employees
         ]
 
@@ -324,7 +334,12 @@ async def update_employee(
             manager_id=body.manager_id,
             status=body.status,
             employment_type=body.employment_type,
-            salary=body.salary,
+            # Only the pay fields the request set, so an omitted rate is kept
+            # and an explicit null clears it.
+            pay_fields=body.model_dump(
+                exclude_unset=True,
+                include={"salary", "rate_per_case", "conveyance_rate"}
+            ),
             date_of_exit=body.date_of_exit
         )
 

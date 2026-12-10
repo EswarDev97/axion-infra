@@ -66,6 +66,7 @@ __pycache__/
 *.so
 .Python
 .venv/
+backend/.venv/
 venv/
 ENV/
 env/

@@ -10,6 +10,7 @@ import { PaymentsPageClient } from '@/app/(app)/dashboard/payments/PaymentsPageC
 import { paymentService, type Payment } from '@/services/complaint/paymentService';
 import { clientService } from '@/services/complaint/clientService';
 import { employeeService } from '@/services/hr/hrService';
+import type { Employee } from '@/services/hr/types';
 import { useAuthStore } from '@/stores/authStore';
 
 // Default: full payments:create + hr:read:all access, no EMPLOYEE role
@@ -261,6 +262,18 @@ describe('PaymentsPageClient', () => {
           expect.objectContaining({ search: 'CASE-1001' })
         );
       });
+    });
+
+    it('tells the user in the search box that the UTR number can be searched', async () => {
+      render(<PaymentsPageClient />);
+      await waitFor(() => {
+        expect(mockedList).toHaveBeenCalledTimes(1);
+      });
+
+      expect(screen.getByPlaceholderText(/search payments/i)).toHaveAttribute(
+        'placeholder',
+        expect.stringMatching(/UTR/)
+      );
     });
   });
 
@@ -1187,6 +1200,11 @@ describe('PaymentsPageClient', () => {
         'Transaction Date',
         'Amount',
         'Lead Created Date',
+        'FE Fees',
+        'FE Conv Rate',
+        'Conv KMs',
+        'FE Conv',
+        'Total FE Fees',
       ];
       expect(Object.keys(rows[0])).toEqual(expectedHeaders);
 
@@ -1282,6 +1300,464 @@ describe('PaymentsPageClient', () => {
       // The page's own list fetch uses a small page size (20); export
       // must request substantially more to cover all matching rows.
       expect(exportCallArgs.limit).toBeGreaterThan(100);
+    });
+
+    const exportPayments = async (payments: Payment[]) => {
+      const user = userEvent.setup();
+      mockedList.mockResolvedValue({
+        items: payments,
+        total: payments.length,
+        page: 1,
+        limit: 200,
+        pages: 1,
+      });
+      render(<PaymentsPageClient />);
+      await waitFor(() => {
+        expect(screen.getByText(payments[0].caseReference)).toBeInTheDocument();
+      });
+      await user.click(screen.getByRole('button', { name: /export to excel/i }));
+    };
+
+    it('exports the FE values as numbers, with zero kept and a missing value left blank', async () => {
+      await exportPayments([
+        makePayment({
+          id: 'pay-1',
+          caseReference: 'CASE-1001',
+          feFee: '300.00',
+          feConvRate: '5.00',
+          convKms: '20.00',
+          feConv: '100.00',
+          totalFeFees: '400.00',
+        }),
+        makePayment({
+          id: 'pay-2',
+          caseReference: 'CASE-1002',
+          feFee: '0.00',
+          feConvRate: '0.00',
+          convKms: null,
+          feConv: null,
+          totalFeFees: '0.00',
+        }),
+        // A record saved before the FE columns existed has no FE values at all.
+        makePayment({ id: 'pay-3', caseReference: 'CASE-1003' }),
+      ]);
+
+      await waitFor(() => expect(mockedJsonToSheet).toHaveBeenCalledTimes(1));
+      const rows = mockedJsonToSheet.mock.calls[0][0] as Record<string, unknown>[];
+      expect(rows[0]).toMatchObject({
+        'FE Fees': 300,
+        'FE Conv Rate': 5,
+        'Conv KMs': 20,
+        'FE Conv': 100,
+        'Total FE Fees': 400,
+      });
+      expect(rows[1]).toMatchObject({
+        'FE Fees': 0,
+        'FE Conv Rate': 0,
+        'Conv KMs': '',
+        'FE Conv': '',
+        'Total FE Fees': 0,
+      });
+      expect(rows[2]).toMatchObject({
+        'FE Fees': '',
+        'FE Conv Rate': '',
+        'Conv KMs': '',
+        'FE Conv': '',
+        'Total FE Fees': '',
+      });
+    });
+
+    it('stops the export and says which value is wrong when an FE value is not a number', async () => {
+      await exportPayments([makePayment({ caseReference: 'CASE-1001', feFee: 'abc' })]);
+
+      expect(await screen.findByText(/cannot export fe fees/i)).toBeInTheDocument();
+      expect(mockedWriteFile).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Field Executive fees', () => {
+    const mockedCreate = paymentService.create as unknown as ReturnType<typeof vi.fn>;
+    const mockedUpdate = paymentService.update as unknown as ReturnType<typeof vi.fn>;
+
+    const makeExecutive = (
+      id: string,
+      fullName: string,
+      ratePerCase: string | null,
+      convRate: string | null
+    ): Employee => ({
+      id,
+      tenantId: 't-1',
+      employeeCode: id.toUpperCase(),
+      firstName: fullName.split(' ')[0],
+      lastName: fullName.split(' ')[1],
+      fullName,
+      email: `${id}@example.com`,
+      positionId: 'pos-1',
+      positionTitle: 'Field Executive',
+      dateOfJoining: '2026-01-01',
+      status: 'ACTIVE',
+      employmentType: 'FULL_TIME',
+      ratePerCase,
+      convRate,
+      createdAt: '',
+      updatedAt: '',
+    });
+
+    // The employee record getMe() returns for the person using the page.
+    const loggedInAs = (positionTitle: string): Employee => ({
+      ...makeExecutive('me-1', 'Mia Manager', null, null),
+      positionTitle,
+    });
+
+    beforeEach(() => {
+      // Back-office by default: Conv KMs is editable unless a test says otherwise.
+      mockedGetMe.mockResolvedValue(loggedInAs('Operations Manager'));
+      const executives = [
+        makeExecutive('emp-1', 'Jane Doe', '300.00', '5.00'),
+        makeExecutive('emp-2', 'Sam Fee', '400.00', '8.00'),
+        makeExecutive('emp-3', 'Ravi Norates', null, null),
+        makeExecutive('emp-4', 'Zed Zero', '0.00', '0.00'),
+      ];
+      mockedEmployeeList.mockResolvedValue({
+        items: executives,
+        pagination: { page: 1, pageSize: 200, totalItems: 4, totalPages: 1, hasNext: false, hasPrev: false },
+      });
+      mockedCreate.mockResolvedValue(makePayment());
+      mockedUpdate.mockResolvedValue(makePayment());
+    });
+
+    // Conv KMs is read-only until the page has checked who is logged in, so by
+    // default these helpers wait for it to become editable; pass 'any' for a
+    // test where it stays read-only.
+    type ConvKmsWait = 'editable' | 'any';
+
+    const waitForDropdowns = async (dialog: HTMLElement, convKms: ConvKmsWait = 'editable') => {
+      await waitFor(() => {
+        expect(within(dialog).getByRole('option', { name: 'Acme Insurance' })).toBeInTheDocument();
+        expect(within(dialog).getByRole('option', { name: 'Ravi Norates' })).toBeInTheDocument();
+        if (convKms === 'editable') {
+          expect(within(dialog).getByLabelText('Conv KMs')).toBeEnabled();
+        }
+      });
+    };
+
+    const openAddModal = async (
+      user: ReturnType<typeof userEvent.setup>,
+      convKms: ConvKmsWait = 'editable'
+    ) => {
+      render(<PaymentsPageClient />);
+      await waitFor(() => {
+        expect(mockedList).toHaveBeenCalled();
+      });
+      await user.click(screen.getByRole('button', { name: /add work/i }));
+      const dialog = screen.getByRole('dialog');
+      await waitForDropdowns(dialog, convKms);
+      return dialog;
+    };
+
+    const openEditModal = async (
+      user: ReturnType<typeof userEvent.setup>,
+      payment: Payment,
+      convKms: ConvKmsWait = 'editable'
+    ) => {
+      mockedList.mockResolvedValue({ items: [payment], total: 1, page: 1, limit: 20, pages: 1 });
+      render(<PaymentsPageClient />);
+      await user.click(await screen.findByTitle('Edit'));
+      const dialog = screen.getByRole('dialog');
+      await waitForDropdowns(dialog, convKms);
+      return dialog;
+    };
+
+    const fillRequiredFields = async (
+      user: ReturnType<typeof userEvent.setup>,
+      dialog: HTMLElement,
+      executiveId: string
+    ) => {
+      await user.type(within(dialog).getByLabelText(/case reference/i), 'CASE-2001');
+      await user.selectOptions(within(dialog).getByLabelText(/case type/i), 'RETAIL');
+      await user.selectOptions(within(dialog).getByLabelText(/vehicle type/i), 'FOUR_WHEELER');
+      await user.selectOptions(within(dialog).getByLabelText(/^client/i), 'client-1');
+      await user.type(within(dialog).getByLabelText(/vehicle registration number/i), 'KA01AB9999');
+      await user.selectOptions(within(dialog).getByLabelText(/^executive/i), executiveId);
+      await user.selectOptions(within(dialog).getByLabelText(/billing status/i), 'COMPANY_BILLING');
+    };
+
+    const shown = (dialog: HTMLElement, label: string) =>
+      within(dialog).getByLabelText(label) as HTMLInputElement;
+
+    const storedPayment = (overrides: Partial<Payment> = {}) =>
+      makePayment({
+        id: 'pay-1',
+        executiveEmployeeId: 'emp-1',
+        clientId: 'client-1',
+        feFee: '250.00',
+        feConvRate: '4.00',
+        convKms: '20.00',
+        feConv: '80.00',
+        totalFeFees: '330.00',
+        ...overrides,
+      });
+
+    it('fills FE Fees and FE Conv Rate from the chosen executive and keeps them disabled', async () => {
+      const user = userEvent.setup();
+      const dialog = await openAddModal(user);
+
+      await user.selectOptions(within(dialog).getByLabelText(/^executive/i), 'emp-1');
+
+      expect(shown(dialog, 'FE Fees')).toHaveDisplayValue('300.00');
+      expect(shown(dialog, 'FE Fees')).toBeDisabled();
+      expect(shown(dialog, 'FE Conv Rate')).toHaveDisplayValue('5.00');
+      expect(shown(dialog, 'FE Conv Rate')).toBeDisabled();
+      expect(shown(dialog, 'FE Conv')).toBeDisabled();
+      expect(shown(dialog, 'Total FE Fees')).toBeDisabled();
+      expect(shown(dialog, 'Conv KMs')).toBeEnabled();
+    });
+
+    it('calculates FE Conv and Total FE Fees from the Conv KMs', async () => {
+      const user = userEvent.setup();
+      const dialog = await openAddModal(user);
+      await user.selectOptions(within(dialog).getByLabelText(/^executive/i), 'emp-1');
+
+      await user.type(shown(dialog, 'Conv KMs'), '20');
+
+      expect(shown(dialog, 'FE Conv')).toHaveDisplayValue('100.00');
+      expect(shown(dialog, 'Total FE Fees')).toHaveDisplayValue('400.00');
+    });
+
+    it('shows the fee alone as the total while Conv KMs is blank', async () => {
+      const user = userEvent.setup();
+      const dialog = await openAddModal(user);
+
+      await user.selectOptions(within(dialog).getByLabelText(/^executive/i), 'emp-1');
+
+      expect(shown(dialog, 'FE Conv')).toHaveDisplayValue('0.00');
+      expect(shown(dialog, 'Total FE Fees')).toHaveDisplayValue('300.00');
+    });
+
+    it('says rates are not set for an executive without them, and still allows Create', async () => {
+      const user = userEvent.setup();
+      const dialog = await openAddModal(user);
+      await fillRequiredFields(user, dialog, 'emp-3');
+
+      expect(within(dialog).getByText('Rates not set for this executive')).toBeInTheDocument();
+      expect(shown(dialog, 'FE Fees')).toHaveDisplayValue('');
+      expect(shown(dialog, 'Total FE Fees')).toHaveDisplayValue('');
+      expect(within(dialog).getByRole('button', { name: 'Create' })).toBeEnabled();
+    });
+
+    it('treats a rate of 0 as a value, not as missing', async () => {
+      const user = userEvent.setup();
+      const dialog = await openAddModal(user);
+
+      await user.selectOptions(within(dialog).getByLabelText(/^executive/i), 'emp-4');
+
+      expect(within(dialog).queryByText('Rates not set for this executive')).not.toBeInTheDocument();
+      expect(shown(dialog, 'FE Fees')).toHaveDisplayValue('0.00');
+      expect(shown(dialog, 'Total FE Fees')).toHaveDisplayValue('0.00');
+    });
+
+    it('shows the stored fees when editing with the same executive, not the current employee rates', async () => {
+      const user = userEvent.setup();
+      const dialog = await openEditModal(user, storedPayment());
+
+      expect(shown(dialog, 'FE Fees')).toHaveDisplayValue('250.00');
+      expect(shown(dialog, 'FE Conv Rate')).toHaveDisplayValue('4.00');
+      expect(shown(dialog, 'Conv KMs')).toHaveDisplayValue('20.00');
+      expect(shown(dialog, 'FE Conv')).toHaveDisplayValue('80.00');
+      expect(shown(dialog, 'Total FE Fees')).toHaveDisplayValue('330.00');
+    });
+
+    it("loads the new executive's rates and recalculates when the executive is changed", async () => {
+      const user = userEvent.setup();
+      const dialog = await openEditModal(user, storedPayment());
+
+      await user.selectOptions(within(dialog).getByLabelText(/^executive/i), 'emp-2');
+
+      expect(shown(dialog, 'FE Fees')).toHaveDisplayValue('400.00');
+      expect(shown(dialog, 'FE Conv Rate')).toHaveDisplayValue('8.00');
+      expect(shown(dialog, 'FE Conv')).toHaveDisplayValue('160.00');
+      expect(shown(dialog, 'Total FE Fees')).toHaveDisplayValue('560.00');
+    });
+
+    it("shows the employee's current rate where the stored value is blank", async () => {
+      const user = userEvent.setup();
+      const dialog = await openEditModal(
+        user,
+        storedPayment({ feFee: null, feConvRate: null, convKms: null, feConv: null, totalFeFees: null })
+      );
+
+      expect(shown(dialog, 'FE Fees')).toHaveDisplayValue('300.00');
+      expect(shown(dialog, 'FE Conv Rate')).toHaveDisplayValue('5.00');
+      expect(shown(dialog, 'Conv KMs')).toHaveDisplayValue('');
+    });
+
+    it('ignores letters and a third decimal in Conv KMs', async () => {
+      const user = userEvent.setup();
+      const dialog = await openAddModal(user);
+
+      await user.type(shown(dialog, 'Conv KMs'), 'ab1c2.345x6');
+
+      expect(shown(dialog, 'Conv KMs')).toHaveDisplayValue('12.34');
+    });
+
+    it('creates with convKms null when blank, and never sends feFee or feConvRate', async () => {
+      const user = userEvent.setup();
+      const dialog = await openAddModal(user);
+      await fillRequiredFields(user, dialog, 'emp-1');
+
+      await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+
+      await waitFor(() => expect(mockedCreate).toHaveBeenCalledTimes(1));
+      const body = mockedCreate.mock.calls[0][0] as Record<string, unknown>;
+      expect(body.convKms).toBeNull();
+      expect(body).not.toHaveProperty('feFee');
+      expect(body).not.toHaveProperty('feConvRate');
+    });
+
+    it('creates with the typed Conv KMs', async () => {
+      const user = userEvent.setup();
+      const dialog = await openAddModal(user);
+      await fillRequiredFields(user, dialog, 'emp-1');
+      await user.type(shown(dialog, 'Conv KMs'), '20');
+
+      await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+
+      await waitFor(() => {
+        expect(mockedCreate).toHaveBeenCalledWith(expect.objectContaining({ convKms: '20' }));
+      });
+    });
+
+    it('updates with the Conv KMs and never sends feFee or feConvRate', async () => {
+      const user = userEvent.setup();
+      const dialog = await openEditModal(user, storedPayment());
+      await user.clear(shown(dialog, 'Conv KMs'));
+      await user.type(shown(dialog, 'Conv KMs'), '30');
+
+      await user.click(within(dialog).getByRole('button', { name: 'Update' }));
+
+      await waitFor(() => expect(mockedUpdate).toHaveBeenCalledTimes(1));
+      const [id, body] = mockedUpdate.mock.calls[0] as [string, Record<string, unknown>];
+      expect(id).toBe('pay-1');
+      expect(body.convKms).toBe('30');
+      expect(body).not.toHaveProperty('feFee');
+      expect(body).not.toHaveProperty('feConvRate');
+    });
+
+    describe('Conv KMs for a Field Executive login', () => {
+      const readOnlyHint = /only back-office users can change conv kms/i;
+
+      it('shows Conv KMs read-only to a Field Executive', async () => {
+        mockedGetMe.mockResolvedValue(loggedInAs('Field Executive'));
+        const user = userEvent.setup();
+        const dialog = await openAddModal(user, 'any');
+
+        expect(await within(dialog).findByText(readOnlyHint)).toBeInTheDocument();
+        expect(shown(dialog, 'Conv KMs')).toBeDisabled();
+      });
+
+      it('still shows the stored Conv KMs and amounts to a Field Executive', async () => {
+        mockedGetMe.mockResolvedValue(loggedInAs('Field Executive'));
+        const user = userEvent.setup();
+        const dialog = await openEditModal(user, storedPayment(), 'any');
+
+        expect(await within(dialog).findByText(readOnlyHint)).toBeInTheDocument();
+        expect(shown(dialog, 'Conv KMs')).toHaveDisplayValue('20.00');
+        expect(shown(dialog, 'FE Conv')).toHaveDisplayValue('80.00');
+        expect(shown(dialog, 'Total FE Fees')).toHaveDisplayValue('330.00');
+      });
+
+      it('keeps Conv KMs read-only until the check has finished', async () => {
+        mockedGetMe.mockReturnValue(new Promise(() => undefined));
+        const user = userEvent.setup();
+        const dialog = await openAddModal(user, 'any');
+
+        expect(shown(dialog, 'Conv KMs')).toBeDisabled();
+        expect(within(dialog).queryByText(readOnlyHint)).not.toBeInTheDocument();
+      });
+
+      it('leaves Conv KMs editable for a user whose position is not Field Executive', async () => {
+        const user = userEvent.setup();
+        const dialog = await openAddModal(user);
+
+        expect(shown(dialog, 'Conv KMs')).toBeEnabled();
+        expect(within(dialog).queryByText(readOnlyHint)).not.toBeInTheDocument();
+      });
+
+      it.each([404, 403])(
+        'leaves Conv KMs editable when the lookup is refused with status %i',
+        async (status) => {
+          mockedGetMe.mockRejectedValue({ status, code: 'REFUSED', message: 'Refused' });
+          const user = userEvent.setup();
+          const dialog = await openAddModal(user);
+
+          expect(shown(dialog, 'Conv KMs')).toBeEnabled();
+          expect(within(dialog).queryByText(/could not check/i)).not.toBeInTheDocument();
+        }
+      );
+
+      it('keeps Conv KMs read-only and shows the error when the lookup fails for another reason', async () => {
+        mockedGetMe.mockRejectedValue({ status: 500, code: 'INTERNAL', message: 'Employee service is down' });
+        const user = userEvent.setup();
+        const dialog = await openAddModal(user, 'any');
+
+        expect(
+          await within(dialog).findByText(/could not check.*employee service is down/i)
+        ).toBeInTheDocument();
+        expect(shown(dialog, 'Conv KMs')).toBeDisabled();
+      });
+
+      it('gives a Super Admin an editable Conv KMs without looking anyone up', async () => {
+        (useAuthStore as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+          (
+            selector: (state: {
+              hasPermission: (p: string) => boolean;
+              hasAnyPermission: (p: string[]) => boolean;
+              hasAnyRole: (r: string[]) => boolean;
+            }) => unknown
+          ) =>
+            selector({
+              hasPermission: () => true,
+              hasAnyPermission: () => true,
+              hasAnyRole: (roles) => roles.includes('SUPER_ADMIN'),
+            })
+        );
+        // Even a Super Admin who also has a Field Executive record is not restricted.
+        mockedGetMe.mockResolvedValue(loggedInAs('Field Executive'));
+        const user = userEvent.setup();
+        const dialog = await openAddModal(user);
+
+        expect(shown(dialog, 'Conv KMs')).toBeEnabled();
+        expect(mockedGetMe).not.toHaveBeenCalled();
+      });
+
+      it('does not send convKms when a Field Executive creates a record', async () => {
+        mockedGetMe.mockResolvedValue(loggedInAs('Field Executive'));
+        const user = userEvent.setup();
+        const dialog = await openAddModal(user, 'any');
+        await within(dialog).findByText(readOnlyHint);
+        await fillRequiredFields(user, dialog, 'emp-1');
+
+        await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+
+        await waitFor(() => expect(mockedCreate).toHaveBeenCalledTimes(1));
+        const body = mockedCreate.mock.calls[0][0] as Record<string, unknown>;
+        expect(body).not.toHaveProperty('convKms');
+        expect(body.executiveEmployeeId).toBe('emp-1');
+      });
+
+      it('does not send convKms when a Field Executive updates a record', async () => {
+        mockedGetMe.mockResolvedValue(loggedInAs('Field Executive'));
+        const user = userEvent.setup();
+        const dialog = await openEditModal(user, storedPayment(), 'any');
+        await within(dialog).findByText(readOnlyHint);
+
+        await user.click(within(dialog).getByRole('button', { name: 'Update' }));
+
+        await waitFor(() => expect(mockedUpdate).toHaveBeenCalledTimes(1));
+        const [, body] = mockedUpdate.mock.calls[0] as [string, Record<string, unknown>];
+        expect(body).not.toHaveProperty('convKms');
+        expect(body.executiveEmployeeId).toBe('emp-1');
+      });
     });
   });
 });

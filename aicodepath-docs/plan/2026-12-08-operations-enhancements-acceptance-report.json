@@ -1,0 +1,102 @@
+{
+  "design_doc": "2026-12-08-operations-enhancements-design.md",
+  "run_at": "2026-12-09T11:10:11Z",
+  "summary": {
+    "total": 11,
+    "passed": 11,
+    "failed": 0,
+    "regressions": 0,
+    "timeouts": 0
+  },
+  "note": "All 11 commands run verbatim from design section 8, sequentially, exit 0 each. The owner confirmed the seven changes on screen on 2026-12-10. Merge to main is not done.",
+  "results": [
+    {
+      "index": 1,
+      "criterion": "Client rates save, reload and update; Add Client keeps tax defaults",
+      "command": "tests/unit/complaint/test_client_rates.py",
+      "synthesized": false,
+      "status": "PASS",
+      "evidence": "37 passed"
+    },
+    {
+      "index": 2,
+      "criterion": "Role filter returns only that role, with a correct total",
+      "command": "tests/unit/hr/test_employee_role_filter.py",
+      "synthesized": false,
+      "status": "PASS",
+      "evidence": "10 passed"
+    },
+    {
+      "index": 3,
+      "criterion": "Position rule clears salary or rates",
+      "command": "tests/unit/hr/test_employee_rates.py",
+      "synthesized": false,
+      "status": "PASS",
+      "evidence": "35 passed"
+    },
+    {
+      "index": 4,
+      "criterion": "Part of a UTR number finds the record",
+      "command": "tests/unit/complaint/test_payment_utr_search.py",
+      "synthesized": false,
+      "status": "PASS",
+      "evidence": "3 passed"
+    },
+    {
+      "index": 5,
+      "criterion": "Rate 300, Conv Rate 5, 20 KMs gives 100 and 400; saved values survive a rate change",
+      "command": "tests/unit/complaint/test_payment_fe_fees.py",
+      "synthesized": false,
+      "status": "PASS",
+      "evidence": "46 passed"
+    },
+    {
+      "index": 6,
+      "criterion": "A Field Executive cannot change Conv KMs through the API",
+      "command": "tests/unit/complaint/test_payment_fe_permissions.py",
+      "synthesized": false,
+      "status": "PASS",
+      "evidence": "15 passed"
+    },
+    {
+      "index": 7,
+      "criterion": "Invoice list returns the client name",
+      "command": "tests/unit/billing/test_invoice_client_name.py",
+      "synthesized": false,
+      "status": "PASS",
+      "evidence": "5 passed"
+    },
+    {
+      "index": 8,
+      "criterion": "Expense numbers are consecutive, including parallel saves",
+      "command": "tests/unit/expense/test_voucher_numbers.py",
+      "synthesized": false,
+      "status": "PASS",
+      "evidence": "8 passed"
+    },
+    {
+      "index": 9,
+      "criterion": "Invoice columns, Work FE block and employee field enabling",
+      "command": "vitest: invoicesPage, paymentsPage, EmployeeForm",
+      "synthesized": false,
+      "status": "PASS",
+      "evidence": "3 files, 83 tests passed"
+    },
+    {
+      "index": 10,
+      "criterion": "One migration head remains",
+      "command": "alembic heads | wc -l == 1",
+      "synthesized": false,
+      "status": "PASS",
+      "evidence": "exit 0"
+    },
+    {
+      "index": 11,
+      "criterion": "No new test failures or type errors",
+      "command": "aicodepath-docs/baseline/check-baseline.sh",
+      "synthesized": false,
+      "status": "PASS",
+      "evidence": "vitest 77/77, type errors 142/142, pytest 60/60; OK"
+    }
+  ]
+}

@@ -24,6 +24,7 @@ import {
   type LeaveBalanceInput,
 } from '@/services/hr';
 import { roleService, type Role } from '@/services/roles';
+import { validateRate } from '@/utils/rate';
 
 interface EmployeeFormProps {
   employee?: Employee | null;
@@ -38,6 +39,9 @@ const employmentStatusOptions = [
   { value: 'RESIGNED', label: 'Resigned' },
   { value: 'RETIRED', label: 'Retired' },
 ];
+
+// Field Executives are paid per case rather than a salary.
+const FIELD_EXECUTIVE_POSITION_TITLE = 'Field Executive';
 
 const employmentTypeOptions = [
   { value: 'FULL_TIME', label: 'Full Time' },
@@ -77,6 +81,8 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
     employmentStatus: employee?.status || 'ACTIVE',
     employmentType: employee?.employmentType || 'FULL_TIME',
     salary: employee?.salary != null ? String(employee.salary) : '',
+    ratePerCase: employee?.ratePerCase ?? '',
+    convRate: employee?.convRate ?? '',
     casualLeave: '12',
     sickLeave: '10',
     earnedLeave: '15',
@@ -97,7 +103,10 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
       if (empResult.status === 'fulfilled')
         setManagers(empResult.value.items.filter((e) => e.id !== employee?.id));
       else console.error('Failed to load managers:', empResult.reason);
-      if (rolesResult.status === 'fulfilled') setRoles(rolesResult.value.items);
+      if (rolesResult.status === 'fulfilled')
+        // Super Admin is provisioned separately, not assignable when adding
+        // a regular employee — exclude it from this dropdown.
+        setRoles(rolesResult.value.items.filter((r) => r.code !== 'SUPER_ADMIN'));
       else console.error('Failed to load roles:', rolesResult.reason);
     };
     fetchData();
@@ -106,6 +115,19 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
   const handleChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
+
+  // A Field Executive has Rate per Case and Conv Rate instead of a Salary;
+  // every other position is the reverse. What the user typed stays in the form
+  // state, so it comes back if the position is switched away and back. Until
+  // the position list arrives, an edited employee's own position title is used.
+  const selectedPositionTitle =
+    positions.find((p) => p.id === formData.positionId)?.title ??
+    (formData.positionId === employee?.positionId ? employee?.positionTitle : undefined);
+  const isFieldExecutive = selectedPositionTitle === FIELD_EXECUTIVE_POSITION_TITLE;
+  const ratePerCaseError = isFieldExecutive
+    ? validateRate('Rate per Case', formData.ratePerCase)
+    : null;
+  const convRateError = isFieldExecutive ? validateRate('Conv Rate', formData.convRate) : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -151,10 +173,21 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
       }
     }
 
+    if (ratePerCaseError || convRateError) {
+      setError('Please correct the rates before saving');
+      return;
+    }
+
     setLoading(true);
 
     try {
       let result: Employee;
+      // The server keeps only the pay fields that fit the position; send the
+      // ones that do not apply as null so the request says so explicitly.
+      const rates = {
+        ratePerCase: isFieldExecutive ? formData.ratePerCase || null : null,
+        convRate: isFieldExecutive ? formData.convRate || null : null,
+      };
 
       if (isEditing) {
         const updateData: EmployeeUpdateRequest = {
@@ -168,7 +201,8 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
           managerId: formData.managerId || null,
           status: formData.employmentStatus || undefined,
           employmentType: formData.employmentType || undefined,
-          salary: formData.salary ? parseFloat(formData.salary) : null,
+          salary: !isFieldExecutive && formData.salary ? parseFloat(formData.salary) : null,
+          ...rates,
         };
         result = await employeeService.update(employee.id, updateData);
       } else {
@@ -190,7 +224,12 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
           managerId: formData.managerId || undefined,
           dateOfJoining: formData.hireDate,
           employmentType: formData.employmentType || undefined,
-          salary: formData.salary ? parseFloat(formData.salary) : undefined,
+          salary: isFieldExecutive
+            ? null
+            : formData.salary
+              ? parseFloat(formData.salary)
+              : undefined,
+          ...rates,
           leaveBalances,
         };
         result = await employeeService.create(createData);
@@ -414,8 +453,35 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
           <FormField label="Salary">
             <Input
               type="number"
-              value={formData.salary}
+              value={isFieldExecutive ? '' : formData.salary}
               onChange={(e) => handleChange('salary', e.target.value)}
+              disabled={isFieldExecutive}
+              placeholder="0.00"
+              min="0"
+              step="0.01"
+            />
+          </FormField>
+
+          <FormField label="Rate per Case" error={ratePerCaseError ?? false}>
+            <Input
+              type="number"
+              value={isFieldExecutive ? formData.ratePerCase : ''}
+              onChange={(e) => handleChange('ratePerCase', e.target.value)}
+              disabled={!isFieldExecutive}
+              error={!!ratePerCaseError}
+              placeholder="0.00"
+              min="0"
+              step="0.01"
+            />
+          </FormField>
+
+          <FormField label="Conv Rate" error={convRateError ?? false}>
+            <Input
+              type="number"
+              value={isFieldExecutive ? formData.convRate : ''}
+              onChange={(e) => handleChange('convRate', e.target.value)}
+              disabled={!isFieldExecutive}
+              error={!!convRateError}
               placeholder="0.00"
               min="0"
               step="0.01"

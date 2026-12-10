@@ -5,10 +5,11 @@ Per API_CONTRACT.md Section 8.2.1
 
 from datetime import date, datetime, timezone
 from decimal import Decimal
-from typing import List, Optional, Tuple
+from typing import List, Mapping, Optional, Tuple
 from uuid import UUID
 
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import DateTime, String, column, func, or_, select, table, text
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from uuid import uuid4 as generate_uuid
@@ -23,6 +24,43 @@ from shared.security import hash_password
 
 from ..models import Employee, Position, Department
 from ..schemas.employee import EmployeeFilters
+
+
+# The role filter reads auth-service tables. hr-service ships only its own
+# service code plus shared, so an ORM import of services.auth models would
+# fail at startup; both services share one database, so lightweight Core
+# table() references are used instead (same approach as complaint-service).
+_user_tenant_roles = table(
+    "user_tenant_roles",
+    column("user_id", PGUUID(as_uuid=True)),
+    column("tenant_id", PGUUID(as_uuid=True)),
+    column("role_id", PGUUID(as_uuid=True)),
+    column("revoked_at", DateTime),
+)
+_roles = table(
+    "roles",
+    column("id", PGUUID(as_uuid=True)),
+    column("tenant_id", PGUUID(as_uuid=True)),
+    column("code", String),
+)
+
+FIELD_EXECUTIVE_POSITION_TITLE = "Field Executive"
+
+# Pay fields a caller may set through update_employee(pay_fields=...).
+_PAY_FIELDS = frozenset({"salary", "rate_per_case", "conveyance_rate"})
+
+
+def _apply_position_pay_rule(employee: Employee, position_title: str) -> None:
+    """Keep salary and the Field Executive rates mutually exclusive.
+
+    A Field Executive is paid per case plus a conveyance rate and has no
+    salary; every other position has a salary and no rates.
+    """
+    if position_title == FIELD_EXECUTIVE_POSITION_TITLE:
+        employee.salary = None
+    else:
+        employee.rate_per_case = None
+        employee.conveyance_rate = None
 
 
 class EmployeeService:
@@ -48,9 +86,15 @@ class EmployeeService:
         manager_id: Optional[UUID] = None,
         employment_type: str = "FULL_TIME",
         salary: Optional[Decimal] = None,
-        user_id: Optional[UUID] = None
+        user_id: Optional[UUID] = None,
+        rate_per_case: Optional[Decimal] = None,
+        conveyance_rate: Optional[Decimal] = None
     ) -> Employee:
-        """Create a new employee."""
+        """Create a new employee.
+
+        The position decides the pay fields kept: a Field Executive keeps
+        rate_per_case/conveyance_rate and no salary, anyone else the reverse.
+        """
         # Check if employee code exists
         stmt = select(Employee).where(
             Employee.tenant_id == tenant_id,
@@ -77,7 +121,8 @@ class EmployeeService:
             Position.tenant_id == tenant_id
         )
         result = await self.db.execute(stmt)
-        if not result.scalar_one_or_none():
+        position = result.scalar_one_or_none()
+        if not position:
             raise ResourceNotFoundException("Position", str(position_id))
 
         # Validate department exists if provided
@@ -156,11 +201,14 @@ class EmployeeService:
             date_of_joining=date_of_joining,
             employment_type=employment_type,
             salary=salary,
+            rate_per_case=rate_per_case,
+            conveyance_rate=conveyance_rate,
             user_id=user_id,
             status="ACTIVE",
             created_by=created_by,
             updated_by=created_by
         )
+        _apply_position_pay_rule(employee, position.title)
         self.db.add(employee)
         await self.db.commit()
 
@@ -282,6 +330,26 @@ class EmployeeService:
                         Employee.employee_code.ilike(search_term)
                     )
                 )
+            if filters.role:
+                # Applied here, before the count and the page, so totals are
+                # right. Both the grant and the role must belong to this tenant.
+                holds_role = (
+                    select(_roles.c.id)
+                    .select_from(
+                        _user_tenant_roles.join(
+                            _roles, _roles.c.id == _user_tenant_roles.c.role_id
+                        )
+                    )
+                    .where(
+                        _user_tenant_roles.c.user_id == Employee.user_id,
+                        _user_tenant_roles.c.tenant_id == tenant_id,
+                        _user_tenant_roles.c.revoked_at.is_(None),
+                        _roles.c.tenant_id == tenant_id,
+                        _roles.c.code == filters.role,
+                    )
+                    .exists()
+                )
+                base_query = base_query.where(holds_role)
 
         # Count
         count_stmt = select(func.count()).select_from(base_query.subquery())
@@ -322,10 +390,20 @@ class EmployeeService:
         manager_id: Optional[UUID] = None,
         status: Optional[str] = None,
         employment_type: Optional[str] = None,
-        salary: Optional[Decimal] = None,
+        pay_fields: Optional[Mapping[str, Optional[Decimal]]] = None,
         date_of_exit: Optional[date] = None
     ) -> Employee:
-        """Update employee."""
+        """Update employee.
+
+        pay_fields holds the salary / rate_per_case / conveyance_rate values
+        the caller set, including explicit None to clear one; a key that is
+        absent is left as stored. Whenever pay_fields is given or the
+        position changes, the position's pay rule is applied afterwards.
+        """
+        unknown_pay_fields = set(pay_fields or {}) - _PAY_FIELDS
+        if unknown_pay_fields:
+            raise ValueError(f"Unknown pay fields: {sorted(unknown_pay_fields)}")
+
         employee = await self.get_employee(employee_id, tenant_id)
 
         if first_name is not None:
@@ -385,8 +463,15 @@ class EmployeeService:
             employee.status = status
         if employment_type is not None:
             employee.employment_type = employment_type
-        if salary is not None:
-            employee.salary = salary
+        for field_name, value in (pay_fields or {}).items():
+            setattr(employee, field_name, value)
+        if pay_fields is not None or position_id is not None:
+            position_title = (
+                await self.db.execute(
+                    select(Position.title).where(Position.id == employee.position_id)
+                )
+            ).scalar_one()
+            _apply_position_pay_rule(employee, position_title)
         if date_of_exit is not None:
             employee.date_of_exit = date_of_exit
         if password is not None:

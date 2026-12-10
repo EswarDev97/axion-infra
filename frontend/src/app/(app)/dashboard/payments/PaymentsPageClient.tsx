@@ -24,6 +24,7 @@ import { employeeService } from '@/services/hr/hrService';
 import type { Employee } from '@/services/hr/types';
 import { useAuthStore } from '@/stores/authStore';
 import { useDebounce } from '@/hooks';
+import { computeFeFees } from './feFees';
 
 const PAGE_SIZE = 20;
 
@@ -62,6 +63,11 @@ const PAYMENT_MODES = [
   { value: 'TRANSFER', label: 'Transfer' },
 ];
 
+// Conv KMs: up to 5 whole digits and 2 decimals, nothing else.
+const CONV_KMS_PATTERN = /^(\d{1,5}(\.\d{0,2})?)?$/;
+
+const FIELD_EXECUTIVE_POSITION_TITLE = 'Field Executive';
+
 const emptyForm = {
   caseReference: '',
   caseType: '',
@@ -76,6 +82,7 @@ const emptyForm = {
   utrNumber: '',
   transactionDatetime: '',
   amount: '',
+  convKms: '',
 };
 
 type FormState = typeof emptyForm;
@@ -95,6 +102,27 @@ function describeSaveError(e: unknown): string {
     }
   }
   return apiError.message || 'Failed to save payment';
+}
+
+// The API sends decimals as strings. The export writes them as numbers so the
+// spreadsheet can total them; a missing value stays blank and zero stays zero.
+function exportNumber(label: string, value: string | null | undefined): number | '' {
+  if (value == null || value === '') return '';
+  const number = Number(value);
+  if (!Number.isFinite(number)) {
+    throw new Error(`Cannot export ${label}: "${value}" is not a number`);
+  }
+  return number;
+}
+
+// An API client rejection carries `status` and `message`; anything else that
+// gets thrown is reported with whatever text it has, never swallowed.
+function describeFailure(reason: unknown): { status: number | null; message: string } {
+  const failure = reason as { status?: unknown; message?: unknown } | null;
+  return {
+    status: typeof failure?.status === 'number' ? failure.status : null,
+    message: typeof failure?.message === 'string' && failure.message ? failure.message : 'Unknown error',
+  };
 }
 
 // Defined at module scope (not inside PaymentsPageClient) so it keeps a
@@ -195,6 +223,45 @@ export function PaymentsPageClient() {
   const [financers, setFinancers] = useState<Client[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
 
+  // A Field Executive login may see Conv KMs but not change it (the server
+  // refuses it too). Who is logged in comes from getMe(); until that answers
+  // the field stays read-only. A Super Admin is never restricted, so is not
+  // looked up. No employee record (404) or no permission to read one (403:
+  // back-office roles such as Manager lack employees:read:self) means not a
+  // Field Executive. Any other failure keeps the field read-only and says so.
+  const isSuperAdmin = isMounted && hasAnyRole(['SUPER_ADMIN']);
+  const [convKmsAccess, setConvKmsAccess] = useState<'checking' | 'editable' | 'readOnly'>('checking');
+  const [convKmsAccessError, setConvKmsAccessError] = useState<string | null>(null);
+  const convKmsEditable = convKmsAccess === 'editable';
+
+  useEffect(() => {
+    if (!isMounted) return;
+    if (isSuperAdmin) {
+      setConvKmsAccess('editable');
+      return;
+    }
+    let cancelled = false;
+    employeeService.getMe().then(
+      (me) => {
+        if (cancelled) return;
+        setConvKmsAccess(me.positionTitle === FIELD_EXECUTIVE_POSITION_TITLE ? 'readOnly' : 'editable');
+      },
+      (reason: unknown) => {
+        if (cancelled) return;
+        const { status, message } = describeFailure(reason);
+        if (status === 404 || status === 403) {
+          setConvKmsAccess('editable');
+          return;
+        }
+        setConvKmsAccess('readOnly');
+        setConvKmsAccessError(`Could not check whether you can change Conv KMs: ${message}`);
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [isMounted, isSuperAdmin]);
+
   // ID -> display name lookups for rendering payments.clientId/executiveEmployeeId
   // as names in the table and export (the backend only returns raw FK ids).
   const clientNameById = useMemo(() => {
@@ -215,7 +282,7 @@ export function PaymentsPageClient() {
   // position later changed away from Field Executive — still resolve to a
   // name in the table/export rather than falling back to the raw id.
   const fieldExecutives = useMemo(
-    () => employees.filter((e) => e.positionTitle === 'Field Executive'),
+    () => employees.filter((e) => e.positionTitle === FIELD_EXECUTIVE_POSITION_TITLE),
     [employees]
   );
 
@@ -379,6 +446,11 @@ export function PaymentsPageClient() {
         'Transaction Date': payment.transactionDatetime ?? '',
         Amount: payment.amount ?? '',
         'Lead Created Date': payment.createdAt,
+        'FE Fees': exportNumber('FE Fees', payment.feFee),
+        'FE Conv Rate': exportNumber('FE Conv Rate', payment.feConvRate),
+        'Conv KMs': exportNumber('Conv KMs', payment.convKms),
+        'FE Conv': exportNumber('FE Conv', payment.feConv),
+        'Total FE Fees': exportNumber('Total FE Fees', payment.totalFeFees),
       }));
 
       const worksheet = XLSX.utils.json_to_sheet(rows);
@@ -465,6 +537,7 @@ export function PaymentsPageClient() {
       utrNumber: payment.utrNumber || '',
       transactionDatetime: payment.transactionDatetime || '',
       amount: payment.amount != null ? String(payment.amount) : '',
+      convKms: payment.convKms ?? '',
     });
     setFormError(null);
     setDuplicateVehicleWarning(false);
@@ -504,6 +577,19 @@ export function PaymentsPageClient() {
   // Customer Billing (Cash or Transfer), optional for Company Billing.
   const showAmount = isCompanyBilling || isCash || isTransfer;
 
+  // FE Fees and FE Conv Rate are not editable: the server copies them from the
+  // executive's employee record. A saved record keeps its stored values while
+  // its executive is unchanged, so a later rate change does not rewrite it; a
+  // blank stored value, or a different executive, shows the executive's
+  // current rates. Mirrors the server rules for what gets saved.
+  const feExecutive = employees.find((e) => e.id === formData.executiveEmployeeId);
+  const storedFees =
+    editing && editing.executiveEmployeeId === formData.executiveEmployeeId ? editing : null;
+  const feFee = storedFees?.feFee ?? feExecutive?.ratePerCase ?? null;
+  const feConvRate = storedFees?.feConvRate ?? feExecutive?.convRate ?? null;
+  const feAmounts = computeFeFees({ feFee, feConvRate, convKms: formData.convKms || null });
+  const feRatesMissing = !!feExecutive && (feFee === null || feConvRate === null);
+
   const isFormValid = () => {
     if (!formData.caseReference.trim() || !formData.caseType || !formData.vehicleType || !formData.clientId || !formData.vehicleRegistrationNumber.trim()) {
       return false;
@@ -534,6 +620,10 @@ export function PaymentsPageClient() {
       utrNumber: undefined,
       transactionDatetime: undefined,
       amount: undefined,
+      // A trailing "." is dropped; blank is null. feFee and feConvRate are
+      // never sent: the server sets them from the executive. convKms is left
+      // out when this user cannot change it, so the stored value stays as is.
+      ...(convKmsEditable ? { convKms: formData.convKms.replace(/\.$/, '') || null } : {}),
     };
 
     if (formData.billingStatus === 'COMPANY_BILLING') {
@@ -652,7 +742,7 @@ export function PaymentsPageClient() {
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
             <Input
-              placeholder="Search payments..."
+              placeholder="Search payments by case, vehicle or UTR..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
@@ -1043,6 +1133,44 @@ export function PaymentsPageClient() {
               </Select>
             </FormField>
           </div>
+
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium text-gray-700">Field Executive Fees</legend>
+            {feRatesMissing && (
+              <p className="text-sm text-amber-600">Rates not set for this executive</p>
+            )}
+            <div className="grid grid-cols-2 gap-4">
+              <FormField label="FE Fees" htmlFor="feFee">
+                <Input id="feFee" value={feFee ?? ''} disabled readOnly />
+              </FormField>
+              <FormField label="FE Conv Rate" htmlFor="feConvRate">
+                <Input id="feConvRate" value={feConvRate ?? ''} disabled readOnly />
+              </FormField>
+              <FormField
+                label="Conv KMs"
+                htmlFor="convKms"
+                error={convKmsAccessError ?? false}
+                hint={convKmsAccess === 'readOnly' ? 'Only back-office users can change Conv KMs' : undefined}
+              >
+                <Input
+                  id="convKms"
+                  inputMode="decimal"
+                  disabled={!convKmsEditable}
+                  value={formData.convKms}
+                  onChange={(e) => {
+                    if (CONV_KMS_PATTERN.test(e.target.value)) handleChange('convKms', e.target.value);
+                  }}
+                  placeholder="e.g. 20"
+                />
+              </FormField>
+              <FormField label="FE Conv" htmlFor="feConv">
+                <Input id="feConv" value={feAmounts.feConv ?? ''} disabled readOnly />
+              </FormField>
+              <FormField label="Total FE Fees" htmlFor="totalFeFees">
+                <Input id="totalFeFees" value={feAmounts.totalFeFees ?? ''} disabled readOnly />
+              </FormField>
+            </div>
+          </fieldset>
 
           <div className="grid grid-cols-2 gap-4">
             <FormField label="Case Status" htmlFor="caseStatus" required>

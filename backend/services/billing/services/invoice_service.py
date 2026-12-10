@@ -4,10 +4,11 @@ MindFlow Billing Service - Invoice Business Logic
 
 from datetime import datetime, timezone, date
 from decimal import Decimal
-from typing import List, Optional, Tuple
+from typing import Iterable, List, Optional, Tuple
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import String, column, func, or_, select, table
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -24,6 +25,17 @@ from ..schemas.invoice import (
     InvoiceUpdateRequest,
     InvoiceFilters,
     InvoiceItemCreateRequest,
+)
+
+
+# The clients table belongs to the complaint service. Importing its ORM model
+# here would couple the two services, and both share one database, so a
+# lightweight Core table() reference is enough to read a client's name.
+_clients_table = table(
+    "clients",
+    column("id", PGUUID(as_uuid=True)),
+    column("tenant_id", PGUUID(as_uuid=True)),
+    column("name", String),
 )
 
 
@@ -275,6 +287,25 @@ class InvoiceService:
         result = await self.db.execute(query)
         invoices = list(result.scalars().all())
         return invoices, total
+
+    async def get_client_names(
+        self, client_ids: Iterable[UUID], tenant_id: UUID
+    ) -> dict[UUID, str]:
+        """Map each client id to its name, for clients of this tenant only.
+
+        An id with no matching client (or one that belongs to another tenant)
+        is left out of the result.
+        """
+        ids = set(client_ids)
+        if not ids:
+            return {}
+        result = await self.db.execute(
+            select(_clients_table.c.id, _clients_table.c.name).where(
+                _clients_table.c.tenant_id == tenant_id,
+                _clients_table.c.id.in_(ids),
+            )
+        )
+        return {row.id: row.name for row in result}
 
     async def update_invoice(
         self,

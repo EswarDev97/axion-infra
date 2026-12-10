@@ -8,16 +8,20 @@ list() always excludes soft-deleted rows.
 """
 
 from datetime import date, datetime, timedelta, timezone
-from typing import Optional
+from decimal import Decimal
+from typing import NamedTuple, Optional
 from uuid import UUID
 
-from sqlalchemy import select, func, asc, desc, table, column, String
+from sqlalchemy import Boolean, Numeric, select, func, asc, desc, table, column, String
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import aliased
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.complaint.models.client import Client
-from shared.exceptions import ResourceAlreadyExistsException
+from shared.exceptions import (
+    BusinessRuleViolationException,
+    ResourceAlreadyExistsException,
+)
 
 from ..models.payment import Payment
 from ..schemas.payment import (
@@ -37,9 +41,33 @@ from ..schemas.payment import (
 _employees_table = table(
     "employees",
     column("id", PGUUID(as_uuid=True)),
+    column("tenant_id", PGUUID(as_uuid=True)),
     column("first_name", String),
     column("last_name", String),
+    column("is_deleted", Boolean),
+    column("rate_per_case", Numeric(10, 2)),
+    column("conveyance_rate", Numeric(10, 2)),
+    column("user_id", PGUUID(as_uuid=True)),
+    column("position_id", PGUUID(as_uuid=True)),
 )
+_positions_table = table(
+    "positions",
+    column("id", PGUUID(as_uuid=True)),
+    column("tenant_id", PGUUID(as_uuid=True)),
+    column("title", String),
+)
+
+# Position title that marks an employee as a Field Executive. The hr service
+# owns the same literal (FIELD_EXECUTIVE_POSITION_TITLE there); the services
+# deploy separately, so it is repeated here rather than imported.
+FIELD_EXECUTIVE_POSITION_TITLE = "Field Executive"
+
+
+class _ExecutiveRates(NamedTuple):
+    """An executive's Rate per Case and Conv Rate, as stored on the employee."""
+
+    fe_fee: Optional[Decimal]
+    fe_conv_rate: Optional[Decimal]
 
 # Columns the Payment Management list screen allows sorting by. The three
 # name-resolved columns (client/finance/executive) sort by the joined
@@ -58,6 +86,53 @@ _SORTABLE_COLUMNS = {
 class PaymentService:
     def __init__(self, db: AsyncSession):
         self.db = db
+
+    async def _executive_rates(
+        self, tenant_id: UUID, executive_id: Optional[UUID]
+    ) -> Optional[_ExecutiveRates]:
+        """The executive's rates, or None when there is no such employee in
+        this tenant or the employee is deleted. An executive with no rates
+        set returns rates that are themselves None: that is not "missing"."""
+        row = (
+            await self.db.execute(
+                select(
+                    _employees_table.c.rate_per_case,
+                    _employees_table.c.conveyance_rate,
+                ).where(
+                    _employees_table.c.id == executive_id,
+                    _employees_table.c.tenant_id == tenant_id,
+                    _employees_table.c.is_deleted.is_(False),
+                )
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        return _ExecutiveRates(row.rate_per_case, row.conveyance_rate)
+
+    async def is_field_executive_user(self, user_id: UUID, tenant_id: UUID) -> bool:
+        """Whether this login belongs to a Field Executive: a live employee
+        record of the tenant, linked to the user, whose position title is
+        "Field Executive". A user with no such record is not one."""
+        row = (
+            await self.db.execute(
+                select(_employees_table.c.id)
+                .select_from(
+                    _employees_table.join(
+                        _positions_table,
+                        _positions_table.c.id == _employees_table.c.position_id,
+                    )
+                )
+                .where(
+                    _employees_table.c.user_id == user_id,
+                    _employees_table.c.tenant_id == tenant_id,
+                    _employees_table.c.is_deleted.is_(False),
+                    _positions_table.c.tenant_id == tenant_id,
+                    _positions_table.c.title == FIELD_EXECUTIVE_POSITION_TITLE,
+                )
+                .limit(1)
+            )
+        ).first()
+        return row is not None
 
     async def _check_utr_unique(
         self,
@@ -90,6 +165,11 @@ class PaymentService:
         self, data: PaymentCreateRequest, tenant_id: UUID, user_id: UUID
     ) -> Payment:
         await self._check_utr_unique(tenant_id, data.utr_number)
+        rates = await self._executive_rates(tenant_id, data.executive_employee_id)
+        if rates is None:
+            raise BusinessRuleViolationException(
+                "Executive does not exist in this tenant"
+            )
         payment = Payment(
             tenant_id=tenant_id,
             case_reference=data.case_reference,
@@ -105,6 +185,11 @@ class PaymentService:
             utr_number=data.utr_number,
             transaction_datetime=data.transaction_datetime,
             amount=data.amount,
+            # FE Fees and FE Conv Rate are copied from the executive now and
+            # stay fixed; they are never accepted from the client.
+            fe_fee=rates.fe_fee,
+            fe_conv_rate=rates.fe_conv_rate,
+            conv_kms=data.conv_kms,
             created_by=user_id,
             updated_by=user_id,
         )
@@ -132,11 +217,35 @@ class PaymentService:
             update_data.get("utr_number"),
             exclude_payment_id=payment.id,
         )
+
+        # Decide and validate before changing anything, so a rejected update
+        # leaves the record untouched.
+        executive_id = update_data.get("executive_employee_id", payment.executive_employee_id)
+        executive_changed = executive_id != payment.executive_employee_id
+        rates = await self._executive_rates(payment.tenant_id, executive_id)
+        if executive_changed and rates is None:
+            raise BusinessRuleViolationException(
+                "Executive does not exist in this tenant"
+            )
+
         for field, value in update_data.items():
             # Enum fields need their raw value stored on the plain-String columns
             if hasattr(value, "value"):
                 value = value.value
             setattr(payment, field, value)
+
+        if rates is not None:
+            if executive_changed:
+                # A new executive's rates replace both values, even when blank.
+                payment.fe_fee = rates.fe_fee
+                payment.fe_conv_rate = rates.fe_conv_rate
+            else:
+                # Same executive: keep what is stored, fill only blanks. A
+                # deleted executive (rates is None) never blocks the save.
+                if payment.fe_fee is None:
+                    payment.fe_fee = rates.fe_fee
+                if payment.fe_conv_rate is None:
+                    payment.fe_conv_rate = rates.fe_conv_rate
         payment.updated_by = user_id
         await self.db.commit()
         await self.db.refresh(payment)
@@ -241,6 +350,7 @@ class PaymentService:
             query = query.where(
                 Payment.case_reference.ilike(term)
                 | Payment.vehicle_registration_number.ilike(term)
+                | Payment.utr_number.ilike(term)
             )
 
         count_query = select(func.count()).select_from(query.subquery())

@@ -36,6 +36,14 @@ export interface Payment {
   utrNumber?: string | null;
   transactionDatetime?: string | null;
   amount?: number | null;
+  // Field Executive fees: decimal strings from the API, null when not set.
+  // feFee and feConvRate are copied from the executive on the server; feConv
+  // and totalFeFees are calculated there.
+  feFee?: string | null;
+  feConvRate?: string | null;
+  convKms?: string | null;
+  feConv?: string | null;
+  totalFeFees?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -54,6 +62,7 @@ export interface PaymentCreateRequest {
   utrNumber?: string;
   transactionDatetime?: string;
   amount?: number;
+  convKms?: string | null;
 }
 
 export interface PaymentUpdateRequest {
@@ -70,6 +79,7 @@ export interface PaymentUpdateRequest {
   utrNumber?: string | null;
   transactionDatetime?: string | null;
   amount?: number | null;
+  convKms?: string | null;
 }
 
 export interface PaymentListResponse {
