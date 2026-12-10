@@ -659,7 +659,7 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 - [x] Commit: Batch 4 — T15, T17, T26, T27, T28 (`3a864bb`)
 - [x] Commit: Batch 5 — T13, T14, T20, T24, T31 (`6212216`)
 - [x] Commit: Batch 6 — T21, T22, T23, T25, T32 (`e193488`)
-- [ ] Commit: Batch 7 — T5, T29, T30
+- [x] Commit: Batch 7 — T5, T29, T30 (`5ac617b`)
 - [ ] Commit: Batch 8 — T33
 - [ ] Merge feature branch -> main
 - [ ] Remove worktree (N/A: none created)
@@ -674,7 +674,7 @@ CHECK: bash aicodepath-docs/baseline/check-baseline.sh
 - [ ] git worktree remove confirmed (N/A)
 - [ ] active-worktree.json cleared
 - [ ] No new test failures or type errors on main (`CHECK` output attached)
-- [ ] Acceptance criteria from design section 8 verified one by one
+- [x] Acceptance criteria from design section 8 verified one by one (11 of 11, see the acceptance record; owner confirmed the seven screens 2026-12-10)
 
 ## Worktree recommendation
 

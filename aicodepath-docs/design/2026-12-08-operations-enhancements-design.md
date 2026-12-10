@@ -217,14 +217,14 @@ Backend commands need the dedicated test database on port 5435.
 
 | Criterion | Verification | Pass |
 |-----------|--------------|------|
-| Client rates save, reload and update; Add Client keeps tax defaults | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/complaint/test_client_rates.py` | [ ] |
-| Role filter returns only that role, with a correct total | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/hr/test_employee_role_filter.py` | [ ] |
-| Position rule clears salary or rates | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/hr/test_employee_rates.py` | [ ] |
-| Part of a UTR number finds the record | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/complaint/test_payment_utr_search.py` | [ ] |
-| Rate 300, Conv Rate 5, 20 KMs gives 100 and 400; saved values survive a rate change | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/complaint/test_payment_fe_fees.py` | [ ] |
-| A Field Executive cannot change Conv KMs through the API | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/complaint/test_payment_fe_permissions.py` | [ ] |
-| Invoice list returns the client name | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/billing/test_invoice_client_name.py` | [ ] |
-| Expense numbers are consecutive, including parallel saves | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/expense/test_voucher_numbers.py` | [ ] |
-| Invoice columns, Work FE block and employee field enabling | `cd frontend && npx vitest run tests/pages/invoicesPage.test.tsx tests/pages/paymentsPage.test.tsx tests/components/employees/EmployeeForm.test.tsx` | [ ] |
-| One migration head remains | `cd backend && test "$(.venv/bin/alembic heads \| wc -l)" -eq 1` | [ ] |
-| No new test failures or type errors | `bash aicodepath-docs/baseline/check-baseline.sh` | [ ] |
+| Client rates save, reload and update; Add Client keeps tax defaults | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/complaint/test_client_rates.py` | [x] |
+| Role filter returns only that role, with a correct total | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/hr/test_employee_role_filter.py` | [x] |
+| Position rule clears salary or rates | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/hr/test_employee_rates.py` | [x] |
+| Part of a UTR number finds the record | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/complaint/test_payment_utr_search.py` | [x] |
+| Rate 300, Conv Rate 5, 20 KMs gives 100 and 400; saved values survive a rate change | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/complaint/test_payment_fe_fees.py` | [x] |
+| A Field Executive cannot change Conv KMs through the API | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/complaint/test_payment_fe_permissions.py` | [x] |
+| Invoice list returns the client name | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/billing/test_invoice_client_name.py` | [x] |
+| Expense numbers are consecutive, including parallel saves | `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://mindflow_test:mindflow_test@localhost:5435/mindflow_test .venv/bin/pytest --no-cov tests/unit/expense/test_voucher_numbers.py` | [x] |
+| Invoice columns, Work FE block and employee field enabling | `cd frontend && npx vitest run tests/pages/invoicesPage.test.tsx tests/pages/paymentsPage.test.tsx tests/components/employees/EmployeeForm.test.tsx` | [x] |
+| One migration head remains | `cd backend && test "$(.venv/bin/alembic heads \| wc -l)" -eq 1` | [x] |
+| No new test failures or type errors | `bash aicodepath-docs/baseline/check-baseline.sh` | [x] |
